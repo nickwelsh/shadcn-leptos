@@ -1,0 +1,106 @@
+use leptos::{attr::custom::custom_attribute, prelude::*};
+pub use leptos_aria_button::ButtonType;
+use leptos_aria_button::{
+    BoxedPressEventCallback, Button as AriaButton, ButtonProps as AriaButtonProps,
+};
+pub use leptos_aria_interactions::PressEvent;
+use tailwind_variants::tv;
+
+tv! {
+    pub button_style {
+        slots: { base: "{{button.base}}" },
+        variants: {
+            variant: {
+                Default => "{{button.variant.default}}",
+                Outline => "{{button.variant.outline}}",
+                Secondary => "{{button.variant.secondary}}",
+                Ghost => "{{button.variant.ghost}}",
+                Destructive => "{{button.variant.destructive}}",
+                Link => "{{button.variant.link}}",
+            },
+            size: {
+                Default => "{{button.size.default}}",
+                Xs => "{{button.size.xs}}",
+                Sm => "{{button.size.sm}}",
+                Lg => "{{button.size.lg}}",
+                Icon => "{{button.size.icon}}",
+                IconXs => "{{button.size.icon-xs}}",
+                IconSm => "{{button.size.icon-sm}}",
+                IconLg => "{{button.size.icon-lg}}",
+            },
+        },
+        defaults: { variant: Default, size: Default },
+    }
+}
+
+pub use button_style::{Size as ButtonSize, Variant as ButtonVariant};
+
+/// Start a Button. Supply its content with `.child(...)` after configuring it.
+pub fn button() -> ButtonProps {
+    ButtonProps::builder()
+        .children(Children::to_children(|| ()))
+        .build()
+}
+
+impl ButtonProps {
+    pub fn variant(mut self, variant: ButtonVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    pub fn size(mut self, size: ButtonSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: impl Into<Signal<bool>>) -> Self {
+        self.disabled = disabled.into();
+        self
+    }
+
+    pub fn class(mut self, class: impl Into<Signal<String>>) -> Self {
+        self.class = class.into();
+        self
+    }
+
+    pub fn kind(mut self, kind: ButtonType) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn on_press(mut self, handler: impl Fn(&PressEvent) + 'static) -> Self {
+        self.on_press = Some(Box::new(handler));
+        self
+    }
+
+    /// Finish the view with text, an element, a reactive closure, or a tuple of children.
+    pub fn child(mut self, child: impl IntoView + 'static) -> impl IntoView {
+        self.children = Children::to_children(move || child);
+        Button(self)
+    }
+}
+
+#[component]
+pub fn Button(
+    children: Children,
+    #[prop(default = ButtonVariant::Default)] variant: ButtonVariant,
+    #[prop(default = ButtonSize::Default)] size: ButtonSize,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional, into)] class: Signal<String>,
+    #[prop(optional)] on_press: Option<BoxedPressEventCallback>,
+    #[prop(optional)] kind: ButtonType,
+) -> impl IntoView {
+    let styles = button_style().variant(variant).size(size);
+    let props = AriaButtonProps::builder()
+        .children(children)
+        .r#type(kind)
+        .is_disabled(disabled)
+        .class(Signal::derive(move || {
+            styles.base().class(class.get()).classes()
+        }))
+        .build();
+    AriaButton(AriaButtonProps { on_press, ..props })
+        .add_any_attr(custom_attribute("data-slot", "button"))
+        .add_any_attr(custom_attribute("data-variant", variant.as_str()))
+        .add_any_attr(custom_attribute("data-size", size.as_str()))
+}

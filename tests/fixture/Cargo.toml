@@ -1,0 +1,15 @@
+[package]
+name = "milestone-example"
+version = "0.1.0"
+edition = "2024"
+[lib]
+crate-type = ["cdylib", "rlib"]
+[features]
+ssr = ["leptos/ssr"]
+hydrate = ["leptos/hydrate"]
+[dependencies]
+leptos = "0.8"
+wasm-bindgen = "0.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+any_spawner = { version = "0.3", features = ["futures-executor"] }

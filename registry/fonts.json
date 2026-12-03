@@ -1,0 +1,132 @@
+{
+  "geist": {
+    "family": "'Geist Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/geist"
+  },
+  "inter": {
+    "family": "'Inter Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/inter"
+  },
+  "noto-sans": {
+    "family": "'Noto Sans Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/noto-sans"
+  },
+  "nunito-sans": {
+    "family": "'Nunito Sans Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/nunito-sans"
+  },
+  "figtree": {
+    "family": "'Figtree Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/figtree"
+  },
+  "roboto": {
+    "family": "'Roboto Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/roboto"
+  },
+  "raleway": {
+    "family": "'Raleway Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/raleway"
+  },
+  "dm-sans": {
+    "family": "'DM Sans Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/dm-sans"
+  },
+  "public-sans": {
+    "family": "'Public Sans Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/public-sans"
+  },
+  "outfit": {
+    "family": "'Outfit Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/outfit"
+  },
+  "oxanium": {
+    "family": "'Oxanium Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/oxanium"
+  },
+  "manrope": {
+    "family": "'Manrope Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/manrope"
+  },
+  "space-grotesk": {
+    "family": "'Space Grotesk Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/space-grotesk"
+  },
+  "montserrat": {
+    "family": "'Montserrat Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/montserrat"
+  },
+  "ibm-plex-sans": {
+    "family": "'IBM Plex Sans Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/ibm-plex-sans"
+  },
+  "source-sans-3": {
+    "family": "'Source Sans 3 Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/source-sans-3"
+  },
+  "instrument-sans": {
+    "family": "'Instrument Sans Variable', sans-serif",
+    "kind": "sans",
+    "dependency": "@fontsource-variable/instrument-sans"
+  },
+  "jetbrains-mono": {
+    "family": "'JetBrains Mono Variable', monospace",
+    "kind": "mono",
+    "dependency": "@fontsource-variable/jetbrains-mono"
+  },
+  "geist-mono": {
+    "family": "'Geist Mono Variable', monospace",
+    "kind": "mono",
+    "dependency": "@fontsource-variable/geist-mono"
+  },
+  "noto-serif": {
+    "family": "'Noto Serif Variable', serif",
+    "kind": "serif",
+    "dependency": "@fontsource-variable/noto-serif"
+  },
+  "roboto-slab": {
+    "family": "'Roboto Slab Variable', serif",
+    "kind": "serif",
+    "dependency": "@fontsource-variable/roboto-slab"
+  },
+  "merriweather": {
+    "family": "'Merriweather Variable', serif",
+    "kind": "serif",
+    "dependency": "@fontsource-variable/merriweather"
+  },
+  "lora": {
+    "family": "'Lora Variable', serif",
+    "kind": "serif",
+    "dependency": "@fontsource-variable/lora"
+  },
+  "playfair-display": {
+    "family": "'Playfair Display Variable', serif",
+    "kind": "serif",
+    "dependency": "@fontsource-variable/playfair-display"
+  },
+  "eb-garamond": {
+    "family": "'EB Garamond Variable', serif",
+    "kind": "serif",
+    "dependency": "@fontsource-variable/eb-garamond"
+  },
+  "instrument-serif": {
+    "family": "'Instrument Serif', serif",
+    "kind": "serif",
+    "dependency": "@fontsource/instrument-serif"
+  }
+}

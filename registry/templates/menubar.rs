@@ -1,0 +1,122 @@
+use leptos::prelude::*;
+use tailwind_variants::tv;
+
+tv! {
+    pub menubar_style {
+        slots: {
+            base: "{{menubar.Menubar.MenubarPrimitive1}}",
+            trigger: "{{menubar.MenubarTrigger.DropdownMenuTrigger1}}",
+        },
+    }
+}
+
+pub struct MenubarBuilder {
+    props: leptos_aria_menu::MenubarProps,
+}
+pub fn menubar() -> MenubarBuilder {
+    MenubarBuilder {
+        props: leptos_aria_menu::MenubarProps::builder()
+            .children(Children::to_children(|| ()))
+            .build(),
+    }
+}
+impl MenubarBuilder {
+    pub fn class(mut self, value: impl Into<Signal<String>>) -> Self {
+        self.props.class = value.into();
+        self
+    }
+    pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
+        self.children(move || child)
+    }
+    pub fn children<V: IntoView + 'static>(
+        mut self,
+        children: impl FnOnce() -> V + Send + 'static,
+    ) -> impl IntoView {
+        let styles = menubar_style();
+        let class = self.props.class;
+        self.props.class = Signal::derive(move || styles.base().class(class.get()).classes());
+        self.props.children = Children::to_children(children);
+        Unsuspend::new(move || {
+            let owner = Owner::new();
+            let content = owner.with(move || {
+                leptos_aria_menu::Menubar(self.props)
+                    .add_any_attr(leptos::attr::custom::custom_attribute(
+                        "data-slot",
+                        "menubar",
+                    ))
+                    .add_any_attr(leptos::ev::on(leptos::ev::keydown, move |event| {
+                        use leptos::wasm_bindgen::JsCast;
+                        let Some(bar) = event
+                            .current_target()
+                            .and_then(|el| el.dyn_into::<leptos::web_sys::Element>().ok())
+                        else {
+                            return;
+                        };
+                        let Ok(nodes) =
+                            bar.query_selector_all("button[aria-haspopup=menu]:not(:disabled)")
+                        else {
+                            return;
+                        };
+                        let buttons = (0..nodes.length())
+                            .filter_map(|i| {
+                                nodes
+                                    .item(i)?
+                                    .dyn_into::<leptos::web_sys::HtmlButtonElement>()
+                                    .ok()
+                            })
+                            .collect::<Vec<_>>();
+                        let Some(active) = document().active_element() else {
+                            return;
+                        };
+                        let Some(index) = buttons.iter().position(|b| {
+                            b.parent_element()
+                                .is_some_and(|p| p.contains(Some(&active)))
+                        }) else {
+                            return;
+                        };
+                        let last = buttons.len() - 1;
+                        let key = event.key();
+                        if key == "ArrowDown" && active.is_same_node(Some(&buttons[index])) {
+                            event.prevent_default();
+                            if buttons[index].get_attribute("aria-expanded").as_deref()
+                                != Some("true")
+                            {
+                                buttons[index].click();
+                            }
+                            return;
+                        }
+                        let target = match key.as_str() {
+                            "ArrowRight" => (index + 1) % buttons.len(),
+                            "ArrowLeft" => (index + last) % buttons.len(),
+                            "Home" if active.is_same_node(Some(&buttons[index])) => 0,
+                            "End" if active.is_same_node(Some(&buttons[index])) => last,
+                            _ => return,
+                        };
+                        event.prevent_default();
+                        let was_open = buttons[index].get_attribute("aria-expanded").as_deref()
+                            == Some("true");
+                        if was_open {
+                            buttons[index].click();
+                        }
+                        let _ = buttons[target].focus();
+                        if was_open {
+                            buttons[target].click();
+                        }
+                    }))
+            });
+            leptos::tachys::reactive_graph::OwnedView::new_with_owner(content, owner)
+        })
+    }
+}
+
+pub use super::dropdown_menu::{
+    dropdown_menu_checkbox_item as menubar_checkbox_item, dropdown_menu_item as menubar_item,
+    dropdown_menu_label as menubar_label, dropdown_menu_radio_item as menubar_radio_item,
+    dropdown_menu_separator as menubar_separator, dropdown_menu_shortcut as menubar_shortcut,
+};
+
+pub fn menubar_menu(label: impl Into<String>) -> super::dropdown_menu::DropdownMenuBuilder {
+    super::dropdown_menu::dropdown_menu(label).class(menubar_style().trigger().classes())
+}
+
+pub use super::dropdown_menu::dropdown_menu_sub as menubar_sub;

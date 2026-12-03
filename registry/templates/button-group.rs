@@ -1,0 +1,63 @@
+use leptos::{html, prelude::*};
+use tailwind_variants::tv;
+
+tv! {
+    pub button_group_style {
+        slots: {
+            base: "{{button-group.ButtonGroup.div1}}",
+            text: "{{button-group.ButtonGroupText.div1}}",
+            separator: "{{button-group.ButtonGroupSeparator.Separator1}}",
+        },
+        variants: {
+            orientation: {
+                Horizontal => { base: "{{button-group.buttonGroupVariants.orientation.horizontal}}" },
+                Vertical => { base: "{{button-group.buttonGroupVariants.orientation.vertical}}" },
+            },
+        },
+        defaults: { orientation: Horizontal },
+    }
+}
+
+pub use button_group_style::Orientation as ButtonGroupOrientation;
+pub struct ButtonGroupBuilder {
+    orientation: ButtonGroupOrientation,
+}
+pub fn button_group() -> ButtonGroupBuilder {
+    ButtonGroupBuilder {
+        orientation: ButtonGroupOrientation::Horizontal,
+    }
+}
+impl ButtonGroupBuilder {
+    pub fn orientation(mut self, value: ButtonGroupOrientation) -> Self {
+        self.orientation = value;
+        self
+    }
+
+    pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        html::div()
+            .attr("role", "group")
+            .attr("data-slot", "button-group")
+            .attr("data-orientation", self.orientation.as_str())
+            .class(
+                button_group_style()
+                    .orientation(self.orientation)
+                    .base()
+                    .classes(),
+            )
+    }
+    pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
+        self.element().child(child)
+    }
+}
+
+pub fn button_group_text() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    html::div()
+        .attr("data-slot", "button-group-text")
+        .class(button_group_style().text().classes())
+}
+
+pub fn button_group_separator() -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
+    html::hr()
+        .attr("data-slot", "button-group-separator")
+        .class(button_group_style().separator().classes())
+}
