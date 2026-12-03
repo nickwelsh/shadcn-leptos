@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# The CLI and its browser fixture use local files; there are no services to restart.
