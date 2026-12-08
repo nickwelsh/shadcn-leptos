@@ -5,9 +5,9 @@ tv! {
     pub radio_group_style {
         slots: {
             base: "{{radio-group.RadioGroup.RadioGroupPrimitive1}}",
-            dot: "{{radio-group.RadioGroupItem.span2}} hidden",
-            label: "sr-only",
-            item: "{{radio-group.RadioGroupItem.RadioPrimitive1}} [&>input]:sr-only has-focus-visible:ring-2 [&:has(input:checked)_[data-slot=radio-group-indicator]]:block",
+            indicator: "{{radio-group.RadioGroupItem.span1}}",
+            dot: "{{radio-group.RadioGroupItem.span2}} hidden group-has-checked/radio-group-item:block",
+            item: "{{radio-group.RadioGroupItem.RadioPrimitive1}} [&>input]:sr-only",
         },
     }
 }
@@ -65,9 +65,20 @@ impl RadioGroupBuilder {
         Unsuspend::new(move || {
             let owner = Owner::new();
             let content = owner.with(move || {
-                leptos_aria_radio::RadioGroup(self.props).add_any_attr(
-                    leptos::attr::custom::custom_attribute("data-slot", "radio-group"),
-                )
+                let disabled = self.props.is_disabled;
+                leptos_aria_radio::RadioGroup(self.props)
+                    .add_any_attr(leptos::attr::custom::custom_attribute(
+                        "data-slot",
+                        "radio-group",
+                    ))
+                    .add_any_attr(leptos::attr::aria_orientation("vertical"))
+                    .add_any_attr(leptos::attr::aria_disabled(move || {
+                        disabled.get().then_some("true")
+                    }))
+                    .add_any_attr(leptos::attr::custom::custom_attribute(
+                        "data-orientation",
+                        "vertical",
+                    ))
             });
             leptos::tachys::reactive_graph::OwnedView::new_with_owner(content, owner)
         })
@@ -105,14 +116,12 @@ impl RadioGroupItemBuilder {
         let class = self.props.class;
         self.props.class = Signal::derive(move || styles.item().class(class.get()).classes());
         self.props.children = Children::to_children(move || {
-            let child = children();
             (
                 html::span()
                     .attr("data-slot", "radio-group-indicator")
-                    .class(radio_group_style().dot().classes()),
-                html::span()
-                    .class(radio_group_style().label().classes())
-                    .child(child),
+                    .class(radio_group_style().indicator().classes())
+                    .child(html::span().class(radio_group_style().dot().classes())),
+                children(),
             )
         });
         Unsuspend::new(move || {

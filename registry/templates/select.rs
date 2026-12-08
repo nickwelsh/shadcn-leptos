@@ -16,8 +16,8 @@ use super::icons::{SELECT_ITEM_CHECK, SELECT_TRIGGER, icon};
 tv! {
     pub select_style {
         slots: {
-            base: "relative {{select.base}}",
-            trigger: "{{select.trigger}}",
+            base: "relative [anchor-scope:--select-trigger] {{select.base}}",
+            trigger: "{{select.trigger}} [anchor-name:--select-trigger]",
             value: "{{select.value}}",
             trigger_icon: "{{select.trigger_icon}}",
             popup: "{{select.popup}}",
@@ -166,7 +166,31 @@ pub fn Select(
         );
         on_cleanup(move || drop(listener));
     });
-    use_popup_focus(root, trigger, open.into(), "[role=listbox]");
+    use_popup_focus(
+        root,
+        trigger,
+        open.into(),
+        "[role=option][data-focused=true], [role=listbox]:not(:has([data-focused=true]))",
+    );
+    Effect::new(move |_| {
+        if !open.get() {
+            return;
+        }
+        focused.track();
+        queue_microtask(move || {
+            if let Some(item) = root
+                .get_untracked()
+                .and_then(|el| {
+                    el.query_selector("[role=option][data-focused=true]")
+                        .ok()
+                        .flatten()
+                })
+                .and_then(|el| el.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+            {
+                let _ = item.focus();
+            }
+        });
+    });
     Effect::new(move |_| {
         if disabled.get() {
             open.set(false);
@@ -356,6 +380,8 @@ fn select_option(
     let key = item.value.clone();
     let label = item.label.clone();
     let disabled = item.disabled;
+    let hovered = key.clone();
+    let focused = expect_context::<leptos_aria_list_box::ListBoxContext>().focused_key;
     ListBoxOption(
         ListBoxOptionProps::builder()
             .value(item.value.clone())
@@ -373,6 +399,15 @@ fn select_option(
             .build(),
     )
     .add_any_attr(custom_attribute("data-slot", "select-item"))
+    .add_any_attr(attr::tabindex("-1"))
+    .add_any_attr(leptos::tachys::html::event::on(
+        ev::pointermove,
+        move |_| {
+            if !disabled && focused.with_untracked(|v| v.as_ref() != Some(&hovered)) {
+                focused.set(Some(hovered.clone()));
+            }
+        },
+    ))
     .add_any_attr(leptos::tachys::html::event::on(ev::click, move |_| {
         if !disabled {
             open.set(false);

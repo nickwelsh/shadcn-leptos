@@ -6,9 +6,8 @@ use tailwind_variants::tv;
 tv! {
     pub checkbox_style {
         slots: {
-            indicator: "{{checkbox.Checkbox.span1}} hidden peer-checked:grid peer-indeterminate:grid",
-            label: "sr-only",
-            base: "{{checkbox.Checkbox.CheckboxPrimitive1}} [&>input]:sr-only has-focus-visible:ring-2 [&:has(input:checked)_[data-slot=checkbox-indicator]]:grid [&:has(input:indeterminate)_[data-slot=checkbox-indicator]]:grid",
+            indicator: "{{checkbox.Checkbox.span1}}",
+            base: "{{checkbox.Checkbox.CheckboxPrimitive1}} [&>input]:sr-only",
         },
     }
 }
@@ -61,21 +60,64 @@ impl CheckboxBuilder {
     ) -> impl IntoView {
         let styles = checkbox_style();
         let class = self.props.class;
+        let mixed = self.props.is_indeterminate;
+        let disabled = self.props.is_disabled;
+        let read_only = self.props.is_read_only;
+        // The primitive does not expose its selected state to the indicator.
+        // Share one signal with it, including for initially-uncontrolled boxes.
+        let selected = self.props.is_selected.unwrap_or_else(|| {
+            let value = RwSignal::new(self.props.default_selected.get_untracked());
+            let on_change = self.props.on_change.take();
+            self.props.on_change = Some(Box::new(move |checked| {
+                value.set(checked);
+                if let Some(on_change) = &on_change {
+                    on_change(checked);
+                }
+            }));
+            value.into()
+        });
+        self.props.is_selected = Some(selected);
         self.props.class = Signal::derive(move || styles.base().class(class.get()).classes());
         self.props.children = Children::to_children(move || {
-            let child = children();
             (
                 html::span()
                     .attr("data-slot", "checkbox-indicator")
                     .class(checkbox_style().indicator().classes())
-                    .child(icon(CHECKBOX_CHECK, String::new())),
-                html::span()
-                    .class(checkbox_style().label().classes())
-                    .child(child),
+                    .child(move || {
+                        (selected.get() || mixed.get()).then(|| icon(CHECKBOX_CHECK, String::new()))
+                    }),
+                children(),
             )
         });
-        leptos_aria_checkbox::Checkbox(self.props).add_any_attr(
-            leptos::attr::custom::custom_attribute("data-slot", "checkbox"),
-        )
+        use leptos::attr::custom::custom_attribute as attr;
+        leptos_aria_checkbox::Checkbox(self.props)
+            .add_any_attr(attr("data-slot", "checkbox"))
+            .add_any_attr(attr("data-selected", move || {
+                selected.get().then_some("true")
+            }))
+            .add_any_attr(attr("data-indeterminate", move || {
+                mixed.get().then_some("true")
+            }))
+            .add_any_attr(attr("data-disabled", move || {
+                disabled.get().then_some("true")
+            }))
+            .add_any_attr(attr("data-readonly", move || {
+                read_only.get().then_some("true")
+            }))
+            .add_any_attr(leptos::ev::on(
+                leptos::ev::capture(leptos::ev::click),
+                move |e| {
+                    if read_only.get_untracked() {
+                        e.prevent_default();
+                    }
+                },
+            ))
+            .add_any_attr(leptos::ev::on(leptos::ev::change, move |e| {
+                // Native activation clears indeterminate and toggles checked even
+                // if the owner of a controlled checkbox declined the change.
+                let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
+                input.set_checked(selected.get_untracked());
+                input.set_indeterminate(mixed.get_untracked());
+            }))
     }
 }

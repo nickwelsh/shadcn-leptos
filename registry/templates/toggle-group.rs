@@ -1,4 +1,4 @@
-use leptos::prelude::*;
+use leptos::{html, prelude::*, wasm_bindgen::JsCast, web_sys::HtmlElement};
 pub use leptos_aria_toggle::ToggleGroupMode;
 use tailwind_variants::tv;
 
@@ -6,7 +6,7 @@ tv! {
     pub toggle_group_style {
         slots: {
             base: "{{toggle-group.ToggleGroup.ToggleGroupPrimitive1}}",
-            item: "{{toggle-group.ToggleGroupItem.TogglePrimitive1}} {{toggle.toggleVariants.base}}",
+            item: "{{toggle-group.ToggleGroupItem.TogglePrimitive1}} {{toggle.toggleVariants.base}} data-selected:bg-muted",
         },
         variants: {
             variant: {
@@ -32,16 +32,22 @@ pub use toggle_group_style::{
 };
 
 pub struct ToggleGroupBuilder {
-    variant: ToggleGroupVariant,
-    size: ToggleGroupSize,
+    variant: Option<ToggleGroupVariant>,
+    size: Option<ToggleGroupSize>,
     orientation: ToggleGroupOrientation,
+    spacing: f64,
+    label: Option<String>,
+    disabled: Signal<bool>,
     props: leptos_aria_toggle::ToggleGroupProps,
 }
 pub fn toggle_group() -> ToggleGroupBuilder {
     ToggleGroupBuilder {
-        variant: ToggleGroupVariant::Default,
-        size: ToggleGroupSize::Default,
+        variant: None,
+        size: None,
         orientation: ToggleGroupOrientation::Horizontal,
+        spacing: 2.,
+        label: None,
+        disabled: false.into(),
         props: leptos_aria_toggle::ToggleGroupProps::builder()
             .children(Children::to_children(|| ()))
             .build(),
@@ -49,11 +55,23 @@ pub fn toggle_group() -> ToggleGroupBuilder {
 }
 impl ToggleGroupBuilder {
     pub fn variant(mut self, v: ToggleGroupVariant) -> Self {
-        self.variant = v;
+        self.variant = Some(v);
         self
     }
     pub fn size(mut self, v: ToggleGroupSize) -> Self {
-        self.size = v;
+        self.size = Some(v);
+        self
+    }
+    pub fn spacing(mut self, spacing: impl Into<f64>) -> Self {
+        self.spacing = spacing.into();
+        self
+    }
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+    pub fn disabled(mut self, disabled: impl Into<Signal<bool>>) -> Self {
+        self.disabled = disabled.into();
         self
     }
     pub fn orientation(mut self, v: ToggleGroupOrientation) -> Self {
@@ -84,26 +102,161 @@ impl ToggleGroupBuilder {
         self.children(move || child)
     }
     pub fn children<V: IntoView + 'static>(
-        mut self,
+        self,
         children: impl FnOnce() -> V + Send + 'static,
     ) -> impl IntoView {
-        let styles = toggle_group_style();
         let class = self.props.class;
-        self.props.class = Signal::derive(move || styles.base().class(class.get()).classes());
-        self.props.children = Children::to_children(children);
         Unsuspend::new(move || {
             let owner = Owner::new();
             let content = owner.with(move || {
-                provide_context(GroupStyle(self.variant, self.size));
-                leptos_aria_toggle::ToggleGroup(self.props)
-                    .add_any_attr(leptos::attr::custom::custom_attribute(
-                        "data-slot",
-                        "toggle-group",
-                    ))
-                    .add_any_attr(leptos::attr::custom::custom_attribute(
-                        "data-orientation",
-                        self.orientation.as_str(),
-                    ))
+                // The primitive hardcodes role=group and aria-pressed buttons.
+                // RAC uses radios in single mode and a toolbar in multiple mode.
+                let mode = self.props.mode;
+                let local = self
+                    .props
+                    .value
+                    .is_none()
+                    .then(|| RwSignal::new(self.props.default_value));
+                let selected = self.props.value.unwrap_or_else(|| local.unwrap().into());
+                let toggle = Callback::new(move |key: String| {
+                    let mut next = selected.get_untracked();
+                    if next.contains(&key) {
+                        next.retain(|k| k != &key);
+                    } else {
+                        if mode.get_untracked() == ToggleGroupMode::Single {
+                            next.clear();
+                        }
+                        next.push(key);
+                    }
+                    if let Some(local) = local {
+                        local.set(next.clone());
+                    }
+                    if let Some(change) = &self.props.on_change {
+                        change(next);
+                    }
+                });
+                provide_context(GroupContext {
+                    variant: self.variant,
+                    size: self.size,
+                    spacing: self.spacing,
+                    disabled: self.disabled,
+                    mode,
+                    selected,
+                    toggle,
+                });
+                let last_focus = StoredValue::new_local(None::<HtmlElement>);
+                html::div()
+                    .attr("data-slot", "toggle-group")
+                    .attr("data-variant", self.variant.map(|v| v.as_str()))
+                    .attr("data-size", self.size.map(|v| v.as_str()))
+                    .attr("data-spacing", self.spacing.to_string())
+                    .attr("data-orientation", self.orientation.as_str())
+                    .attr("data-disabled", move || {
+                        self.disabled.get().then_some("true")
+                    })
+                    .style(("--gap", format!("calc(var(--spacing) * {})", self.spacing)))
+                    .role(move || {
+                        if mode.get() == ToggleGroupMode::Single {
+                            "radiogroup"
+                        } else {
+                            "toolbar"
+                        }
+                    })
+                    .aria_label(self.label)
+                    .aria_orientation(self.orientation.as_str())
+                    .aria_disabled(move || self.disabled.get().then_some("true"))
+                    .class(move || toggle_group_style().base().class(class.get()).classes())
+                    .on(leptos::ev::keydown, move |e| {
+                        let Some(active) =
+                            e.target().and_then(|n| n.dyn_into::<HtmlElement>().ok())
+                        else {
+                            return;
+                        };
+                        let Some(group) = active.closest("[data-slot=toggle-group]").ok().flatten()
+                        else {
+                            return;
+                        };
+                        let Ok(nodes) = group
+                            .query_selector_all("[data-slot=toggle-group-item]:not(:disabled)")
+                        else {
+                            return;
+                        };
+                        let buttons = (0..nodes.length())
+                            .filter_map(|i| nodes.item(i)?.dyn_into::<HtmlElement>().ok())
+                            .collect::<Vec<_>>();
+                        let Some(i) = buttons.iter().position(|b| b == &active) else {
+                            return;
+                        };
+                        let vertical = self.orientation == ToggleGroupOrientation::Vertical;
+                        let rtl = group.matches(":dir(rtl)").unwrap_or(false);
+                        let target = match e.key().as_str() {
+                            "Tab" => {
+                                last_focus.set_value(Some(active));
+                                if e.shift_key() {
+                                    buttons.first()
+                                } else {
+                                    buttons.last()
+                                }
+                            }
+                            "ArrowDown" if vertical => buttons.get(i + 1),
+                            "ArrowUp" if vertical => i.checked_sub(1).and_then(|i| buttons.get(i)),
+                            "ArrowRight" | "ArrowLeft" if !vertical => {
+                                if (e.key() == "ArrowRight") != rtl {
+                                    buttons.get(i + 1)
+                                } else {
+                                    i.checked_sub(1).and_then(|i| buttons.get(i))
+                                }
+                            }
+                            _ => return,
+                        };
+                        if e.key() != "Tab" {
+                            e.prevent_default();
+                            e.stop_propagation();
+                        }
+                        if let Some(target) = target {
+                            let _ = target.focus();
+                        }
+                    })
+                    .on(leptos::ev::focusout, move |e| {
+                        let Some(active) =
+                            e.target().and_then(|n| n.dyn_into::<HtmlElement>().ok())
+                        else {
+                            return;
+                        };
+                        let Some(group) = active.closest("[data-slot=toggle-group]").ok().flatten()
+                        else {
+                            return;
+                        };
+                        let related = e
+                            .related_target()
+                            .and_then(|n| n.dyn_into::<leptos::web_sys::Node>().ok());
+                        if !group.contains(related.as_ref()) && last_focus.get_value().is_none() {
+                            last_focus.set_value(Some(active));
+                        }
+                    })
+                    .on(leptos::ev::focusin, move |e| {
+                        let Some(active) =
+                            e.target().and_then(|n| n.dyn_into::<HtmlElement>().ok())
+                        else {
+                            return;
+                        };
+                        let Some(group) = active.closest("[data-slot=toggle-group]").ok().flatten()
+                        else {
+                            return;
+                        };
+                        let related = e
+                            .related_target()
+                            .and_then(|n| n.dyn_into::<leptos::web_sys::Node>().ok());
+                        if !group.contains(related.as_ref())
+                            && let Some(last) = last_focus.get_value()
+                        {
+                            last_focus.set_value(None);
+                            if group.contains(Some(&last)) {
+                                let _ = last.focus();
+                            }
+                        }
+                    })
+                    .child(children())
             });
             leptos::tachys::reactive_graph::OwnedView::new_with_owner(content, owner)
         })
@@ -112,9 +265,13 @@ impl ToggleGroupBuilder {
 
 pub struct ToggleGroupItemBuilder {
     props: leptos_aria_toggle::ToggleGroupItemProps,
+    variant: ToggleGroupVariant,
+    size: ToggleGroupSize,
 }
 pub fn toggle_group_item(value: impl Into<String>) -> ToggleGroupItemBuilder {
     ToggleGroupItemBuilder {
+        variant: ToggleGroupVariant::Default,
+        size: ToggleGroupSize::Default,
         props: leptos_aria_toggle::ToggleGroupItemProps::builder()
             .value(value)
             .children(Children::to_children(|| ()))
@@ -122,6 +279,14 @@ pub fn toggle_group_item(value: impl Into<String>) -> ToggleGroupItemBuilder {
     }
 }
 impl ToggleGroupItemBuilder {
+    pub fn variant(mut self, variant: ToggleGroupVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+    pub fn size(mut self, size: ToggleGroupSize) -> Self {
+        self.size = size;
+        self
+    }
     pub fn disabled(mut self, value: impl Into<Signal<bool>>) -> Self {
         self.props.is_disabled = value.into();
         self
@@ -134,31 +299,58 @@ impl ToggleGroupItemBuilder {
         self.children(move || child)
     }
     pub fn children<V: IntoView + 'static>(
-        mut self,
+        self,
         children: impl FnOnce() -> V + Send + 'static,
     ) -> impl IntoView {
-        self.props.children = Children::to_children(children);
         Unsuspend::new(move || {
-            let owner = Owner::new();
-            let content = owner.with(move || {
-                let GroupStyle(variant, size) = expect_context::<GroupStyle>();
-                let class = self.props.class;
-                self.props.class = Signal::derive(move || {
+            let group = expect_context::<GroupContext>();
+            let variant = group.variant.unwrap_or(self.variant);
+            let size = group.size.unwrap_or(self.size);
+            let key = self.props.value;
+            let selected = Signal::derive({
+                let key = key.clone();
+                move || group.selected.with(|values| values.contains(&key))
+            });
+            let disabled =
+                Signal::derive(move || group.disabled.get() || self.props.is_disabled.get());
+            let single = move || group.mode.get() == ToggleGroupMode::Single;
+            html::button()
+                .r#type("button")
+                .attr("data-slot", "toggle-group-item")
+                .attr("data-variant", variant.as_str())
+                .attr("data-size", size.as_str())
+                .attr("data-spacing", group.spacing.to_string())
+                .attr("data-selected", move || selected.get().then_some("true"))
+                .attr("data-disabled", move || disabled.get().then_some("true"))
+                .role(move || single().then_some("radio"))
+                .aria_checked(move || single().then(|| selected.get().to_string()))
+                .aria_pressed(move || (!single()).then(|| selected.get().to_string()))
+                .disabled(move || disabled.get())
+                .class(move || {
                     toggle_group_style()
                         .variant(variant)
                         .size(size)
                         .item()
-                        .class(class.get())
+                        .class(self.props.class.get())
                         .classes()
-                });
-                leptos_aria_toggle::ToggleGroupItem(self.props).add_any_attr(
-                    leptos::attr::custom::custom_attribute("data-slot", "toggle-group-item"),
-                )
-            });
-            leptos::tachys::reactive_graph::OwnedView::new_with_owner(content, owner)
+                })
+                .on(leptos::ev::click, move |_| {
+                    if !disabled.get_untracked() {
+                        group.toggle.run(key.clone());
+                    }
+                })
+                .child(children())
         })
     }
 }
 
 #[derive(Clone, Copy)]
-struct GroupStyle(ToggleGroupVariant, ToggleGroupSize);
+struct GroupContext {
+    variant: Option<ToggleGroupVariant>,
+    size: Option<ToggleGroupSize>,
+    spacing: f64,
+    disabled: Signal<bool>,
+    mode: Signal<ToggleGroupMode>,
+    selected: Signal<Vec<String>>,
+    toggle: Callback<String>,
+}

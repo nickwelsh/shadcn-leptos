@@ -6,7 +6,7 @@ tv! {
         slots: {
             base: "{{button-group.ButtonGroup.div1}}",
             text: "{{button-group.ButtonGroupText.div1}}",
-            separator: "{{button-group.ButtonGroupSeparator.Separator1}}",
+            separator: "{{separator.Separator.SeparatorPrimitive1}} {{button-group.ButtonGroupSeparator.Separator1}}",
         },
         variants: {
             orientation: {
@@ -20,16 +20,14 @@ tv! {
 
 pub use button_group_style::Orientation as ButtonGroupOrientation;
 pub struct ButtonGroupBuilder {
-    orientation: ButtonGroupOrientation,
+    orientation: Option<ButtonGroupOrientation>,
 }
 pub fn button_group() -> ButtonGroupBuilder {
-    ButtonGroupBuilder {
-        orientation: ButtonGroupOrientation::Horizontal,
-    }
+    ButtonGroupBuilder { orientation: None }
 }
 impl ButtonGroupBuilder {
     pub fn orientation(mut self, value: ButtonGroupOrientation) -> Self {
-        self.orientation = value;
+        self.orientation = Some(value);
         self
     }
 
@@ -37,10 +35,10 @@ impl ButtonGroupBuilder {
         html::div()
             .attr("role", "group")
             .attr("data-slot", "button-group")
-            .attr("data-orientation", self.orientation.as_str())
+            .attr("data-orientation", self.orientation.map(|o| o.as_str()))
             .class(
                 button_group_style()
-                    .orientation(self.orientation)
+                    .orientation(self.orientation.unwrap_or(ButtonGroupOrientation::Horizontal))
                     .base()
                     .classes(),
             )
@@ -59,5 +57,16 @@ pub fn button_group_text() -> html::HtmlElement<html::Div, impl leptos::attr::At
 pub fn button_group_separator() -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
     html::hr()
         .attr("data-slot", "button-group-separator")
+        .attr("role", "separator")
+        .class(button_group_style().separator().classes())
+}
+
+/// A vertical separator, as used between buttons in a horizontal group.
+pub fn button_group_vertical_separator()
+-> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    html::div()
+        .attr("data-slot", "button-group-separator")
+        .attr("role", "separator")
+        .attr("aria-orientation", "vertical")
         .class(button_group_style().separator().classes())
 }

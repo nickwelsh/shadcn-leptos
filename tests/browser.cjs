@@ -19,18 +19,10 @@ async function main(app, wasm, rendered) {
     const page = await browser.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.route("**/*", async (route) => {
-      const url = new URL(route.request().url());
-      if (url.host !== "fixture.local") return route.abort();
-      if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body:
-        '<!DOCTYPE html><html><head><link rel="stylesheet" href="/app.css"></head><body>' +
-        fs.readFileSync(rendered, "utf8") + '</body></html>' });
-      if (url.pathname === "/app.css") return route.fulfill({ contentType: "text/css", body: css });
-      const filename = url.pathname.slice(1);
-      if (!fs.existsSync(path.join(wasm, filename))) return route.fulfill({status: 404, body: ""});
-      return route.fulfill({path: path.join(wasm, filename), contentType: filename.endsWith(".wasm") ? "application/wasm" : "text/javascript"});
-    });
-    await page.goto("http://fixture.local/");
+    await require('./serve.cjs')(page, wasm, new Map([
+      ['/',{contentType:'text/html;charset=utf-8',body:'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><body>' + fs.readFileSync(rendered,'utf8') + '</body>'}],
+      ['/app.css',{contentType:'text/css',body:css.replaceAll('https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/', '/font/')}],
+    ]));
     const button = page.getByRole("button", { name: "Pressed 0" });
     const select = page.getByRole("combobox", { name: "Fruit" });
     assert.equal(await button.evaluate(el => getComputedStyle(el).height), "28px");
@@ -49,7 +41,7 @@ async function main(app, wasm, rendered) {
     await page.keyboard.press("ArrowDown");
     const list = page.getByRole("listbox", { name: "Fruit" });
     await list.waitFor();
-    await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "listbox");
+    await list.getByRole("option", {name:"Apple"}).and(page.locator(":focus")).waitFor();
     assert.equal(await list.getAttribute("id"), await select.getAttribute("aria-controls"));
     const active = () => list.evaluate(el => document.getElementById(el.getAttribute("aria-activedescendant"))?.textContent);
     assert.equal(await active(), "Apple");
@@ -102,7 +94,6 @@ async function main(app, wasm, rendered) {
     const actions=page.getByRole("button",{name:"Actions",exact:true});
     await actions.click();
     await page.getByRole("menuitemcheckbox",{name:"Pinned"}).click();
-    await actions.click();
     await page.getByRole("menuitemcheckbox",{name:"Pinned",checked:true}).waitFor();
     const menu=page.getByRole("menu").filter({has:page.getByRole("menuitem",{name:"Export",exact:true})}).first();
     await menu.focus();
@@ -111,8 +102,8 @@ async function main(app, wasm, rendered) {
     await page.getByRole("menuitem",{name:"CSV file"}).click();
     assert.equal(await page.locator("#catalog-result").textContent(),"CSV");
     const bar=page.getByRole("menubar");
-    await bar.getByRole("button",{name:"File",exact:true}).press("ArrowRight");
-    assert.ok(await bar.getByRole("button",{name:"Edit",exact:true}).evaluate(el => el === document.activeElement));
+    await bar.getByRole("menuitem",{name:"File",exact:true}).press("ArrowRight");
+    assert.ok(await bar.getByRole("menuitem",{name:"Edit",exact:true}).evaluate(el => el === document.activeElement));
     await page.keyboard.press("ArrowDown");
     await bar.getByRole("menuitem",{name:"Paste"}).waitFor();
     await page.keyboard.press("Escape");
@@ -122,7 +113,7 @@ async function main(app, wasm, rendered) {
     await page.getByRole("button",{name:"Next slide"}).click();
     assert.ok(await page.getByRole("button",{name:"Next slide"}).isDisabled());
     await page.getByRole("button",{name:"Previous slide"}).click();
-    const search = page.getByRole("combobox",{name:"Find command"});
+    const search = page.getByRole("searchbox",{name:"Find command"});
     await search.fill("open");
     await search.press("Enter");
     assert.equal(await page.locator("#catalog-result").textContent(),"open");

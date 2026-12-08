@@ -98,6 +98,8 @@ pub fn code_block_actions() -> html::HtmlElement<html::Div, impl leptos::attr::A
 pub fn code_block_content() -> html::HtmlElement<html::Pre, impl leptos::attr::Attribute, ()> {
     html::pre()
         .attr("data-slot", "code-block-content")
+        .attr("dir", "ltr")
+        .attr("tabindex", "0")
         .class(code_block_style().content().classes())
 }
 
@@ -140,43 +142,52 @@ pub fn code_block_footer() -> html::HtmlElement<html::Div, impl leptos::attr::At
 
 pub fn code_block_copy_button(text: impl Into<String>) -> impl IntoView {
     let text = text.into();
-    let status = RwSignal::new("");
-    html::button()
+    let copied = RwSignal::new(false);
+    let button = html::button()
         .attr("type", "button")
-        .attr("aria-label", "Copy code")
+        .attr(
+            "aria-label",
+            move || if copied.get() { "Copied" } else { "Copy" },
+        )
+        .attr("data-copied", move || copied.get().then_some("true"))
         .attr("data-slot", "code-block-copy-button")
         .class(code_block_style().copy().classes())
         .on(leptos::ev::click, move |_| {
             let clipboard = window().navigator().clipboard();
             use leptos::wasm_bindgen::JsValue;
             if JsValue::from(clipboard.clone()).is_undefined() {
-                status.set("Clipboard unavailable");
                 return;
             }
             let pending = clipboard.write_text(&text);
             leptos::task::spawn_local(async move {
-                let result = wasm_bindgen_futures::JsFuture::from(pending).await;
-                status.try_set(if result.is_ok() {
-                    "Copied"
-                } else {
-                    "Copy failed"
-                });
+                if wasm_bindgen_futures::JsFuture::from(pending).await.is_ok()
+                    && copied.try_get_untracked() == Some(false)
+                {
+                    copied.set(true);
+                    set_timeout(
+                        move || {
+                            copied.try_set(false);
+                        },
+                        std::time::Duration::from_secs(2),
+                    );
+                }
             });
         })
-        .child((
-            move || {
-                icon(
-                    if status.get() == "Copied" {
-                        CODE_BLOCK_COPIED
-                    } else {
-                        CODE_BLOCK_COPY
-                    },
-                    String::new(),
-                )
-            },
-            html::span()
-                .attr("role", "status")
-                .class(code_block_style().copy_status().classes())
-                .child(move || status.get()),
-        ))
+        .child(move || {
+            icon(
+                if copied.get() {
+                    CODE_BLOCK_COPIED
+                } else {
+                    CODE_BLOCK_COPY
+                },
+                String::new(),
+            )
+        });
+    (
+        button,
+        html::span()
+            .attr("aria-live", "polite")
+            .class(code_block_style().copy_status().classes())
+            .child(move || if copied.get() { "Copied" } else { "" }),
+    )
 }

@@ -1,6 +1,5 @@
 use super::icons::SPINNER;
-use super::icons::icon;
-use leptos::{html, prelude::*};
+use leptos::{prelude::*, tachys::html::InertElement};
 use tailwind_variants::tv;
 
 tv! {
@@ -12,9 +11,10 @@ tv! {
 }
 
 pub fn spinner() -> impl IntoView {
-    html::span()
-        .attr("role", "status")
-        .attr("aria-label", "Loading")
-        .attr("data-slot", "spinner")
-        .child(icon(SPINNER, spinner_style().base().classes()))
+    let class = spinner_style().base().classes();
+    InertElement::new(SPINNER.replacen(
+        "<svg",
+        &format!(r#"<svg role="status" aria-label="Loading" data-slot="spinner" class="{class}""#),
+        1,
+    ))
 }

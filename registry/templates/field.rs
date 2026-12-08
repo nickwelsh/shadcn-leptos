@@ -1,4 +1,4 @@
-use leptos::{html, prelude::*};
+use leptos::{either::Either, html, prelude::*};
 use tailwind_variants::tv;
 
 tv! {
@@ -13,6 +13,8 @@ tv! {
             title: "{{field.FieldTitle.div1}}",
             description: "{{field.FieldDescription.p1}}",
             separator: "{{field.FieldSeparator.div1}}",
+            separator_line: "{{separator.Separator.SeparatorPrimitive1}} absolute inset-0 top-1/2",
+            separator_content: "relative mx-auto block w-fit bg-background px-2 text-muted-foreground",
             error: "{{field.FieldError.div1}}",
         },
         variants: {
@@ -125,6 +127,25 @@ pub fn field_separator() -> html::HtmlElement<html::Div, impl leptos::attr::Attr
         .class(field_style().separator().classes())
 }
 
+/// The complete separator with its rule and optional centered label.
+pub fn field_separator_with_content(content: Option<impl IntoView>) -> impl IntoView {
+    let styles = field_style();
+    field_separator()
+        .attr("data-content", if content.is_some() { "true" } else { "false" })
+        .child((
+            html::hr()
+                .attr("data-slot", "separator")
+                .attr("role", "separator")
+                .class(styles.separator_line().classes()),
+            content.map(|child| {
+                html::span()
+                    .attr("data-slot", "field-separator-content")
+                    .class(styles.separator_content().classes())
+                    .child(child)
+            }),
+        ))
+}
+
 pub fn field_error() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
     html::div()
         .attr("role", "alert")
@@ -133,15 +154,24 @@ pub fn field_error() -> html::HtmlElement<html::Div, impl leptos::attr::Attribut
 }
 
 pub fn field_errors(errors: impl IntoIterator<Item = String>) -> impl IntoView {
-    let errors = errors.into_iter().collect::<Vec<_>>();
-    (!errors.is_empty()).then(|| {
-        field_error().child(
-            html::ul().child(
-                errors
-                    .into_iter()
-                    .map(|error| html::li().child(error))
-                    .collect_view(),
-            ),
-        )
-    })
+    let mut unique = Vec::new();
+    for message in errors {
+        if !unique.contains(&message) {
+            unique.push(message);
+        }
+    }
+    let content = match unique.len() {
+        0 | 1 => unique.pop().filter(|s| !s.is_empty()).map(Either::Left),
+        _ => {
+            let items = unique
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .map(|s| html::li().child(s))
+                .collect_view();
+            Some(Either::Right(
+                html::ul().class("ml-4 flex list-disc flex-col gap-1").child(items),
+            ))
+        }
+    };
+    content.map(|content| field_error().child(content))
 }

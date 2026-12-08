@@ -6,7 +6,7 @@ tv! {
         slots: {
             base: "{{table.Table.TablePrimitive1}}",
             header: "{{table.TableHeader.TableHeaderPrimitive1}}",
-            body: "{{table.TableBody.TableBodyPrimitive1}}",
+            body: "{{table.TableBody.TableBodyPrimitive1}} empty:h-24 empty:text-center",
             footer: "{{table.TableFooter.TableFooterPrimitive1}}",
             row: "{{table.TableRow.RowPrimitive1}}",
             head: "{{table.TableHead.ColumnPrimitive1}}",
@@ -61,6 +61,14 @@ pub fn table_cell() -> html::HtmlElement<html::Td, impl leptos::attr::Attribute,
 
 pub fn table_caption() -> html::HtmlElement<html::Caption, impl leptos::attr::Attribute, ()> {
     html::caption()
+        .attr("data-slot", "table-caption")
+        .class(table_style().caption().classes())
+}
+
+/// Caption a figure containing the table container, instead of the native table itself.
+pub fn table_figure_caption()
+-> html::HtmlElement<html::Figcaption, impl leptos::attr::Attribute, ()> {
+    html::figcaption()
         .attr("data-slot", "table-caption")
         .class(table_style().caption().classes())
 }

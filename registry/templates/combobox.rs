@@ -1,21 +1,28 @@
-use super::icons::COMBOBOX_REMOVE;
-use super::icons::icon;
+use super::icons::{COMBOBOX_CHECK, COMBOBOX_REMOVE, COMBOBOX_TRIGGER, icon};
 use leptos::{html, prelude::*};
-use leptos_aria_list_box::{ListBox, ListBoxOption, ListBoxOptionProps, ListBoxProps};
-use leptos_aria_selection::Selection;
 use tailwind_variants::tv;
 
 tv! {
     pub combobox_style {
         slots: {
             base: "relative",
-            input: "{{input.Input.InputPrimitive1}}",
-            list: "{{combobox.ComboboxContent.PopoverPrimitive1}} absolute start-0 top-full w-full",
+            group: "{{input-group.InputGroup.Group1}} {{combobox.ComboboxInput.InputGroup1}}",
+            input: "{{input.Input.InputPrimitive1}} {{input-group.InputGroupInput.Input1}}",
+            addon: "{{input-group.InputGroupAddon.div1}} {{input-group.inputGroupAddonVariants.align.inline-end}}",
+            trigger: "{{button.base}} {{button.variant.ghost}} {{button.size.default}} {{input-group.InputGroupButton.Button1}} {{input-group.inputGroupButtonVariants.size.icon-xs}} {{combobox.ComboboxInput.InputGroupButton1}}",
+            trigger_icon: "{{combobox.ComboboxInput.IconPlaceholder1}}",
+            list: "{{combobox.ComboboxContent.PopoverPrimitive1}} absolute start-0 top-full mt-1.5 w-full",
+            options: "{{combobox.ComboboxList.ListBoxPrimitive1}}",
             item: "{{combobox.ComboboxItem.ListBoxItemPrimitive1}}",
+            indicator: "{{combobox.ComboboxItem.span1}}",
+            check: "{{combobox.ComboboxItem.IconPlaceholder1}}",
             empty: "{{combobox.ComboboxEmpty.div1}}",
             chips: "{{combobox.ComboboxChipList.TagGroupPrimitive1}}",
+            chip_group: "{{combobox.ComboboxChips.Group1}}",
+            chip_input: "{{combobox.ComboboxChipsInput.InputPrimitive1}}",
             chip: "{{combobox.ComboboxChip.TagPrimitive1}}",
-            chip_remove: "{{combobox.ComboboxChip.Button1}}",
+            chip_remove: "{{button.base}} {{button.variant.ghost}} {{button.size.icon-xs}} {{combobox.ComboboxChip.Button1}}",
+            chip_icon: "{{combobox.ComboboxChip.IconPlaceholder1}}",
         },
     }
 }
@@ -82,7 +89,18 @@ impl ComboboxBuilder {
         let input = NodeRef::<html::Input>::new();
         let open = RwSignal::new(false);
         let query = RwSignal::new(None::<String>);
-        let active = RwSignal::new(0usize);
+        let active = RwSignal::new(None::<usize>);
+        Effect::new(move |previous: Option<Vec<String>>| {
+            let keys = selected.get();
+            if previous.as_ref().is_some_and(|last| *last != keys) {
+                query.set(None);
+                active.set(None);
+                if !self.multiple {
+                    open.set(false);
+                }
+            }
+            keys
+        });
         let list_id = StoredValue::new(format!("{}-options", self.id));
         let label = StoredValue::new(self.label);
         let filtered = Memo::new(move |_| {
@@ -93,13 +111,6 @@ impl ComboboxBuilder {
                     .enumerate()
                     .filter_map(|(i, v)| v.label.to_lowercase().contains(&q).then_some(i))
                     .collect::<Vec<_>>()
-            })
-        });
-        let active_key = Signal::derive(move || {
-            filtered.with(|indices| {
-                indices
-                    .get(active.get())
-                    .map(|i| options.with_value(|v| v[*i].value.clone()))
             })
         });
         let commit = move |key: String| {
@@ -114,6 +125,11 @@ impl ComboboxBuilder {
                     keys.push(key);
                 }
             } else {
+                if keys.first() == Some(&key) {
+                    open.set(false);
+                    query.set(None);
+                    return;
+                }
                 keys = vec![key];
             }
             if self.value.is_none() {
@@ -122,9 +138,6 @@ impl ComboboxBuilder {
             if let Some(cb) = self.change {
                 cb.run(keys);
             }
-            query.set(None);
-            active.set(0);
-            open.set(false);
             if let Some(el) = input.get_untracked() {
                 let _ = el.focus();
             }
@@ -152,6 +165,14 @@ impl ComboboxBuilder {
         let field = html::input()
             .node_ref(input)
             .id(self.id)
+            .attr(
+                "data-slot",
+                if self.multiple {
+                    "combobox-chip-input"
+                } else {
+                    "input-group-control"
+                },
+            )
             .attr("type", "text")
             .attr("role", "combobox")
             .attr("aria-label", label.get_value())
@@ -164,7 +185,9 @@ impl ComboboxBuilder {
                 open.get()
                     .then(|| {
                         filtered.with(|v| {
-                            v.get(active.get())
+                            active
+                                .get()
+                                .and_then(|pos| v.get(pos))
                                 .map(|idx| format!("{}-{idx}", list_id.get_value()))
                         })
                     })
@@ -173,14 +196,14 @@ impl ComboboxBuilder {
             .disabled(move || self.disabled.get())
             .attr("value", text)
             .prop("value", text)
-            .class(combobox_style().input().classes())
-            .on(leptos::ev::click, move |_| {
-                open.set(true);
-                active.set(0);
+            .class(if self.multiple {
+                combobox_style().chip_input().classes()
+            } else {
+                combobox_style().input().classes()
             })
             .on(leptos::ev::input, move |e| {
                 query.set(Some(event_target_value(&e)));
-                active.set(0);
+                active.set(None);
                 open.set(true);
             })
             .on(leptos::ev::keydown, move |e| {
@@ -188,22 +211,30 @@ impl ComboboxBuilder {
                 let shown = open.get_untracked();
                 let i = active.get_untracked();
                 match e.key().as_str() {
+                    "Backspace" if self.multiple && event_target_value(&e).is_empty() => {
+                        if let Some(key) = selected.get_untracked().last() {
+                            commit(key.clone());
+                        }
+                    }
                     "ArrowDown" | "ArrowUp" => {
                         let down = e.key() == "ArrowDown";
                         open.set(true);
-                        active.set(if len == 0 {
-                            0
-                        } else if !shown {
-                            if down { 0 } else { len - 1 }
-                        } else if down {
-                            (i + 1) % len
-                        } else {
-                            (i + len - 1) % len
-                        });
+                        active.set((len > 0).then(|| match (shown, i, down) {
+                            (true, Some(pos), true) => (pos + 1).min(len - 1),
+                            (true, Some(pos), false) => pos.saturating_sub(1),
+                            (_, _, true) => 0,
+                            (_, _, false) => len - 1,
+                        }));
                     }
                     "Enter" if shown => {
-                        if let Some(key) = active_key.get_untracked() {
-                            commit(key);
+                        // Preserve the builder's Enter shortcut for a sole match.
+                        let pos = i.or((len == 1).then_some(0));
+                        if let Some(idx) =
+                            filtered.with_untracked(|v| pos.and_then(|p| v.get(p).copied()))
+                        {
+                            commit(options.with_value(|v| v[idx].value.clone()));
+                        } else {
+                            close();
                         }
                     }
                     "Escape" if shown => close(),
@@ -218,112 +249,159 @@ impl ComboboxBuilder {
         let popup = move || {
             open.get().then(|| {
                 let indices = filtered.get();
-                if indices.is_empty() {
-                    return html::div()
-                        .attr("role", "status")
-                        .class(combobox_style().empty().classes())
-                        .child("No results found.")
-                        .into_any();
-                }
-                let focus = RwSignal::new(active_key.get_untracked());
-                let list = ListBox(
-                    ListBoxProps::builder()
-                        .id(list_id.get_value())
-                        .focused_key(focus)
-                        .label(label.get_value())
-                        .selection(Signal::derive(move || {
-                            Selection::Keys(selected.get().into_iter().collect())
-                        }))
-                        .on_change(Box::new(move |v| {
-                            if let Selection::Keys(keys) = v {
-                                if let Some(key) = keys.iter().next() {
-                                    commit(key.clone());
-                                }
-                            }
-                        }))
-                        .children(Children::to_children(move || {
-                            indices
-                                .into_iter()
-                                .enumerate()
-                                .map(|(pos, i)| {
-                                    let item = options.with_value(|v| v[i].clone());
-                                    let key = item.value.clone();
-                                    ListBoxOption(
-                                        ListBoxOptionProps::builder()
-                                            .value(item.value)
-                                            .class(combobox_style().item().classes())
-                                            .children(Children::to_children(move || item.label))
-                                            .build(),
-                                    )
-                                    .add_any_attr(leptos::attr::id(format!(
-                                        "{}-{i}",
-                                        list_id.get_value()
-                                    )))
-                                    .add_any_attr(leptos::attr::custom::custom_attribute(
-                                        "data-focused",
-                                        move || (active.get() == pos).to_string(),
+                let empty = indices.is_empty();
+                let list = html::div()
+                    .id(list_id.get_value())
+                    .attr("role", "listbox")
+                    .attr("data-slot", "combobox-list")
+                    .attr("aria-label", label.get_value())
+                    .attr("aria-multiselectable", self.multiple.then_some("true"))
+                    .attr("data-empty", empty.then_some("true"))
+                    .class(combobox_style().options().classes())
+                    .child(
+                        indices
+                            .into_iter()
+                            .enumerate()
+                            .map(|(pos, i)| {
+                                let item = options.with_value(|v| v[i].clone());
+                                let chosen = selected.with(|keys| keys.contains(&item.value));
+                                html::div()
+                                    .id(format!("{}-{i}", list_id.get_value()))
+                                    .attr("role", "option")
+                                    .attr("data-slot", "combobox-item")
+                                    .attr("aria-selected", chosen.to_string())
+                                    .attr("data-focused", move || {
+                                        (active.get() == Some(pos)).then_some("true")
+                                    })
+                                    .class(combobox_style().item().classes())
+                                    .on(leptos::ev::mousedown, |e| e.prevent_default())
+                                    .on(leptos::ev::pointermove, move |_| active.set(Some(pos)))
+                                    .on(leptos::ev::click, move |_| commit(item.value.clone()))
+                                    .child((
+                                        item.label,
+                                        html::span()
+                                            .class(combobox_style().indicator().classes())
+                                            .child(chosen.then(|| {
+                                                icon(
+                                                    COMBOBOX_CHECK,
+                                                    combobox_style().check().classes(),
+                                                )
+                                            })),
                                     ))
-                                    .add_any_attr(leptos::ev::on(leptos::ev::mousedown, |e| {
-                                        e.prevent_default()
-                                    }))
-                                    .add_any_attr(leptos::ev::on(
-                                        leptos::ev::pointermove,
-                                        move |_| active.set(pos),
-                                    ))
-                                    .add_any_attr(
-                                        leptos::ev::on(
-                                            leptos::ev::capture(leptos::ev::click),
-                                            move |e| {
-                                                e.stop_propagation();
-                                                commit(key.clone());
-                                            },
-                                        ),
-                                    )
-                                })
-                                .collect_view()
-                        }))
-                        .build(),
-                );
+                            })
+                            .collect_view(),
+                    )
+                    .child(empty.then(|| {
+                        html::div()
+                            .attr("data-slot", "combobox-empty")
+                            .attr("role", "status")
+                            .class(combobox_style().empty().classes())
+                            .child("No results found.")
+                    }));
                 html::div()
+                    .attr("data-slot", "combobox-content")
                     .class(combobox_style().list().classes())
                     .child(list)
-                    .into_any()
             })
         };
         let chips = move || {
             self.multiple.then(|| {
-                html::div().class(combobox_style().chips().classes()).child(
-                    selected
-                        .get()
-                        .into_iter()
-                        .map(|key| {
-                            let text = options.with_value(|all| {
-                                all.iter()
-                                    .find(|v| v.value == key)
-                                    .map(|v| v.label.clone())
-                                    .unwrap_or_else(|| key.clone())
-                            });
-                            html::span()
-                                .class(combobox_style().chip().classes())
-                                .child((
-                                    text.clone(),
-                                    html::button()
-                                        .attr("type", "button")
-                                        .attr("aria-label", format!("Remove {text}"))
-                                        .disabled(move || self.disabled.get())
-                                        .class(combobox_style().chip_remove().classes())
-                                        .on(leptos::ev::click, move |_| commit(key.clone()))
-                                        .child(icon(COMBOBOX_REMOVE, String::new())),
-                                ))
-                        })
-                        .collect_view(),
-                )
+                html::div()
+                    .attr("data-slot", "combobox-chip-list")
+                    .class(combobox_style().chips().classes())
+                    .child(
+                        selected
+                            .get()
+                            .into_iter()
+                            .map(|key| {
+                                let text = options.with_value(|all| {
+                                    all.iter()
+                                        .find(|v| v.value == key)
+                                        .map(|v| v.label.clone())
+                                        .unwrap_or_else(|| key.clone())
+                                });
+                                html::span()
+                                    .attr("data-slot", "combobox-chip")
+                                    .class(combobox_style().chip().classes())
+                                    .child((
+                                        text.clone(),
+                                        html::button()
+                                            .attr("type", "button")
+                                            .attr("data-slot", "combobox-chip-remove")
+                                            .attr("data-size", "icon-xs")
+                                            .attr("aria-label", format!("Remove {text}"))
+                                            .disabled(move || self.disabled.get())
+                                            .class(combobox_style().chip_remove().classes())
+                                            .on(leptos::ev::click, move |_| commit(key.clone()))
+                                            .child(icon(
+                                                COMBOBOX_REMOVE,
+                                                combobox_style().chip_icon().classes(),
+                                            )),
+                                    ))
+                            })
+                            .collect_view(),
+                    )
             })
+        };
+        let control = if self.multiple {
+            html::div()
+                .attr("role", "group")
+                .attr("data-slot", "combobox-chips")
+                .class(combobox_style().chip_group().classes())
+                .child((chips, field))
+                .into_any()
+        } else {
+            let trigger = html::button()
+                .attr("type", "button")
+                .attr("data-slot", "combobox-trigger")
+                .attr(
+                    "aria-label",
+                    format!("Show {} suggestions", label.get_value()),
+                )
+                .attr("aria-haspopup", "listbox")
+                .attr("aria-expanded", move || open.get().to_string())
+                .attr("tabindex", "-1")
+                .attr("data-size", "icon-xs")
+                .disabled(move || self.disabled.get())
+                .class(combobox_style().trigger().classes())
+                .on(leptos::ev::mousedown, |e| e.prevent_default())
+                .on(leptos::ev::click, move |_| {
+                    if let Some(el) = input.get_untracked() {
+                        let _ = el.focus();
+                    }
+                    if open.get_untracked() {
+                        close()
+                    } else {
+                        active.set(None);
+                        open.set(true);
+                    }
+                })
+                .child(icon(
+                    COMBOBOX_TRIGGER,
+                    combobox_style().trigger_icon().classes(),
+                ));
+            html::div()
+                .attr("role", "group")
+                .attr("data-slot", "input-group")
+                .attr("data-disabled", move || {
+                    self.disabled.get().then_some("true")
+                })
+                .class(combobox_style().group().classes())
+                .child((
+                    field,
+                    html::div()
+                        .attr("role", "group")
+                        .attr("data-slot", "input-group-addon")
+                        .attr("data-align", "inline-end")
+                        .class(combobox_style().addon().classes())
+                        .child(trigger),
+                ))
+                .into_any()
         };
         html::div()
             .node_ref(root)
             .attr("data-slot", "combobox")
             .class(combobox_style().base().classes())
-            .child((chips, field, popup))
+            .child((control, popup))
     }
 }

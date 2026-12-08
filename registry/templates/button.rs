@@ -100,6 +100,28 @@ pub fn Button(
         }))
         .build();
     AriaButton(AriaButtonProps { on_press, ..props })
+        // The press primitive focuses programmatically before the browser's
+        // default mousedown. Keep keyboard rings off pointer-initiated focus.
+        .add_any_attr(leptos::ev::on(
+            leptos::ev::capture(leptos::ev::pointerdown),
+            |event| {
+                use leptos::{
+                    wasm_bindgen::JsCast,
+                    web_sys::{FocusOptions, HtmlElement},
+                };
+                if event.button() == 0 && event.pointer_type() != "touch" {
+                    if let Some(button) = event
+                        .current_target()
+                        .and_then(|t| t.dyn_into::<HtmlElement>().ok())
+                    {
+                        let options = FocusOptions::new();
+                        options.set_prevent_scroll(true);
+                        options.set_focus_visible(false);
+                        let _ = button.focus_with_options(&options);
+                    }
+                }
+            },
+        ))
         .add_any_attr(custom_attribute("data-slot", "button"))
         .add_any_attr(custom_attribute("data-variant", variant.as_str()))
         .add_any_attr(custom_attribute("data-size", size.as_str()))

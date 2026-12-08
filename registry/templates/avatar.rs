@@ -73,7 +73,8 @@ pub fn avatar_group_count() -> html::HtmlElement<html::Div, impl leptos::attr::A
 }
 
 pub fn avatar_image(src: impl Into<String>, alt: impl Into<String>) -> impl IntoView {
-    let state = RwSignal::new("loading");
+    let src = src.into();
+    let state = RwSignal::new(if src.is_empty() { "error" } else { "loading" });
     let node = NodeRef::<html::Img>::new();
     node.on_load(move |image| {
         if image.complete() {
@@ -87,7 +88,7 @@ pub fn avatar_image(src: impl Into<String>, alt: impl Into<String>) -> impl Into
     html::img()
         .node_ref(node)
         .attr("data-slot", "avatar-image")
-        .attr("src", src.into())
+        .attr("src", (!src.is_empty()).then_some(src))
         .attr("alt", alt.into())
         .attr("data-state", move || state.get())
         .class(avatar_style().image().classes())

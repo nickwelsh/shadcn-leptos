@@ -4,7 +4,8 @@ use tailwind_variants::tv;
 tv! {
     pub alert_dialog_style {
         slots: {
-            base: "{{alert-dialog.AlertDialog.ModalPrimitive1}} m-0 not-open:hidden backdrop:bg-black/30",
+            base: "{{alert-dialog.AlertDialog.ModalPrimitive1}}",
+            overlay: "{{alert-dialog.AlertDialogOverlay.ModalOverlayPrimitive1}}",
             header: "{{alert-dialog.AlertDialogHeader.div1}}",
             footer: "{{alert-dialog.AlertDialogFooter.div1}}",
             title: "{{alert-dialog.AlertDialogTitle.Heading1}}",
@@ -57,17 +58,24 @@ pub struct AlertDialogBuilder {
     open: RwSignal<bool>,
     label: String,
     size: AlertDialogSize,
+    dismissable: bool,
 }
 pub fn alert_dialog(open: RwSignal<bool>, label: impl Into<String>) -> AlertDialogBuilder {
     AlertDialogBuilder {
         open,
         label: label.into(),
         size: AlertDialogSize::Default,
+        dismissable: false,
     }
 }
 impl AlertDialogBuilder {
     pub fn size(mut self, size: AlertDialogSize) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn dismissable(mut self, dismissable: bool) -> Self {
+        self.dismissable = dismissable;
         self
     }
 
@@ -77,11 +85,23 @@ impl AlertDialogBuilder {
             open,
             self.label,
             "alertdialog",
-            "alert-dialog-content",
-            alert_dialog_style().base().classes(),
+            "alert-dialog-overlay",
+            alert_dialog_style().overlay().classes(),
+            self.dismissable,
         )
-        .attr("data-size", self.size.as_str())
-        .child(child)
+        .child(
+            html::div()
+                .attr("data-slot", "alert-dialog-content")
+                .attr("data-size", self.size.as_str())
+                .class(alert_dialog_style().base().classes())
+                .child(
+                    html::section()
+                        .attr("data-slot", "alert-dialog")
+                        .attr("tabindex", "-1")
+                        .class("[display:inherit] [gap:inherit] outline-none")
+                        .child(child),
+                ),
+        )
     }
 }
 

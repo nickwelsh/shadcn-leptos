@@ -7,7 +7,6 @@ tv! {
             base: "{{resizable.ResizablePanelGroup.ResizablePrimitive_Group1}}",
             panel: "{{resizable.ResizablePanel.ResizablePrimitive_Panel1}} min-w-0 min-h-0 overflow-auto",
             handle: "{{resizable.ResizableHandle.ResizablePrimitive_Separator1}} touch-none shrink-0 cursor-col-resize aria-[orientation=horizontal]:cursor-row-resize",
-            remainder: "flex-1",
             grip: "{{resizable.ResizableHandle.div1}}",
         },
     }
@@ -17,17 +16,23 @@ pub struct ResizableBuilder {
     label: String,
     vertical: bool,
     initial: f64,
+    with_handle: bool,
 }
 pub fn resizable(label: impl Into<String>) -> ResizableBuilder {
     ResizableBuilder {
         label: label.into(),
         vertical: false,
         initial: 50.0,
+        with_handle: false,
     }
 }
 impl ResizableBuilder {
     pub fn vertical(mut self, vertical: bool) -> Self {
         self.vertical = vertical;
+        self
+    }
+    pub fn with_handle(mut self, value: bool) -> Self {
+        self.with_handle = value;
         self
     }
     pub fn initial_percent(mut self, value: f64) -> Self {
@@ -101,11 +106,11 @@ impl ResizableBuilder {
                 e.prevent_default();
                 share.set(next.clamp(0., 100.));
             })
-            .child(
-                html::span()
+            .child(self.with_handle.then(|| {
+                html::div()
                     .attr("aria-hidden", "true")
-                    .class(resizable_style().grip().classes()),
-            );
+                    .class(resizable_style().grip().classes())
+            }));
         let panel = || {
             html::div()
                 .attr("data-slot", "resizable-panel")
@@ -121,11 +126,11 @@ impl ResizableBuilder {
             .class(resizable_style().base().classes())
             .child((
                 panel()
-                    .style(move || format!("flex:0 1 {}%", share.get()))
+                    .style(move || format!("flex: {} 1 0px", share.get()))
                     .child(first),
                 handle,
                 panel()
-                    .class(resizable_style().remainder().classes())
+                    .style(move || format!("flex: {} 1 0px", 100. - share.get()))
                     .child(second),
             ))
     }

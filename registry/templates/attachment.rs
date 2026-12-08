@@ -142,6 +142,8 @@ pub fn attachment_actions() -> html::HtmlElement<html::Div, impl leptos::attr::A
 pub fn attachment_action() -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
     html::button()
         .attr("data-slot", "attachment-action")
+        .attr("data-variant", "ghost")
+        .attr("data-size", "icon-xs")
         .attr("type", "button")
         .class(attachment_style().action().classes())
 }

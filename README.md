@@ -69,7 +69,7 @@ The lowercase functions are this library’s builder entry points. Configure the
 
 Button exposes the six upstream variants and eight sizes. Select supports default and small triggers, controlled or uncontrolled selection, disabled options, keyboard navigation, label type-ahead, focus restoration, and a named form value. Its `id` stays stable across server rendering and hydration. Give each option a unique value.
 
-Build a compound component by nesting views directly. Tabs takes a stable group ID and an accessible label. It scopes tab and panel IDs to that group.
+Build a compound component by nesting views directly. Tabs takes a stable group ID and an accessible label. It scopes tab and panel IDs to that group. Only the selected panel is mounted. Use `.child(...)` for cloneable tab content and `.children(|| ...)` to construct fresh controls or non-cloneable views each time the panel opens.
 
 ```rust
 use crate::components::ui::{
@@ -107,14 +107,27 @@ After changing to a new icon, run `ICONIFY_PREPARE=true cargo check` with the ap
 
 ## Verification
 
-`cargo test --locked` checks preset installation, workspace selection, source preservation, and generation for all eight styles and five icon families. The browser fixture starts as a fresh Leptos package, installs components with the CLI, renders on the server, compiles a hydration build and Tailwind CSS, and exercises the hydrated controls in Chromium, including keyboard navigation, menus and dialogs, combobox selection, notifications, date selection, resizing, questionnaire submission, and table filtering.
+`cargo test --locked` checks preset installation, workspace selection, source preservation, and generation for all eight styles and five icon families. `bash tests/check-components.sh` also compiles each component as the only requested install, so `add --all` cannot hide a missing dependency. The browser fixture starts as a fresh Leptos package, installs components with the CLI, renders on the server, compiles a hydration build and Tailwind CSS, and exercises the hydrated controls in Chromium, including keyboard navigation, menus and dialogs, combobox selection, notifications, date selection, resizing, questionnaire submission, and table filtering.
 
 To repeat the browser check, install the `wasm32-unknown-unknown` target, make a matching `wasm-bindgen` CLI available (0.2.129 for the pinned Aria dependencies), then run:
 
 ```sh
-npm install --prefix tests
+npm ci --prefix tests
 (cd tests && npx playwright install chromium)
 bash tests/browser.sh
 ```
+
+`bash tests/parity.sh` compares fresh CLI installs with a checksum-pinned shadcn checkout **in the same browser**. It runs every catalog family in all eight styles, with Lucide icons, Inter, and the neutral theme, in light and dark mode. Chromium is the default. To run one style in Firefox, for example:
+
+```sh
+PARITY_BROWSER=firefox bash .agents/setup
+PARITY_BROWSER=firefox bash tests/parity.sh mira
+```
+
+Set `PARITY_BROWSER=webkit` for Playwright WebKit or `PARITY_BROWSER=safari` for **desktop Safari on macOS**. For Safari, enable Remote Automation (`sudo safaridriver --enable`) first. The three Playwright browsers exercise the shared keyboard, pointer and open-state checks; only Chromium can inject the trusted multi-step touch swipe. Native Safari uses Apple's WebDriver to compare every fixture and separately exercise dialog dismissal/focus return and tab selection/form submission. WebKit results are not Safari results. Set `PARITY_FAMILIES=tabs,toggle-group` to narrow a local run.
+
+The reference builds shadcn’s TSX with its own style transformer, initialized global stylesheet, and neutral color tokens. The Leptos page uses its installed stylesheet, server-rendered HTML, and real WASM hydration. Paired fixtures in [`tests/parity`](tests/parity) specify the same content for both APIs. A difference of even one pixel fails the comparison. Failures write `expected.png` (shadcn) and `actual.png` (Leptos) under `target/parity/results/<browser>/<style>/<mode>/<family>/<case>/`. Fix the differing state rather than updating a baseline. GitHub Actions runs each browser/style pair separately and retains failing images.
+
+These checks cover the named cases, not every possible composition, browser, font, or animation. The harness checks the installed light and dark color tokens against shadcn’s neutral palette before rendering. Both pages use the same font. CI also compares the SVG artwork for all component icon roles against all five upstream libraries. Set `PARITY_ICONS=tabler` (or `hugeicons`, `phosphor`, `remixicon`) to run browser comparisons with another icon library. The data table and date picker compare compositions of upstream parts; they have no standalone upstream registry file.
 
 Registry data and license details are in [registry/README.md](registry/README.md).

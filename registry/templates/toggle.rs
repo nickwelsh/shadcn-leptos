@@ -79,8 +79,24 @@ impl ToggleBuilder {
         let class = self.props.class;
         self.props.class = Signal::derive(move || styles.base().class(class.get()).classes());
         self.props.children = Children::to_children(children);
-        leptos_aria_toggle::ToggleButton(self.props).add_any_attr(
-            leptos::attr::custom::custom_attribute("data-slot", "toggle"),
-        )
+        let state = leptos_aria_toggle::use_toggle_state(leptos_aria_toggle::UseToggleStateProps {
+            default_selected: Some(self.props.default_selected.get_untracked()),
+            is_selected: self.props.is_selected,
+            on_change: self.props.on_change.take(),
+            ..Default::default()
+        });
+        let selected = state.selected_signal();
+        let disabled = self.props.is_disabled;
+        self.props.is_selected = Some(selected);
+        self.props.on_change = Some(Box::new(move |next| state.set_selected(next)));
+        use leptos::attr::custom::custom_attribute as attr;
+        leptos_aria_toggle::ToggleButton(self.props)
+            .add_any_attr(attr("data-slot", "toggle"))
+            .add_any_attr(attr("data-selected", move || {
+                selected.get().then_some("true")
+            }))
+            .add_any_attr(attr("data-disabled", move || {
+                disabled.get().then_some("true")
+            }))
     }
 }

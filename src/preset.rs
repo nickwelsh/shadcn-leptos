@@ -191,7 +191,7 @@ impl Preset {
             }
         }
         let mut css = format!(
-            "\n@source \"{source_path}\";\n@custom-variant dark (&:where(.dark, .dark *));\n\n@theme inline {{\n"
+            "\n@source \"{source_path}\";\n@custom-variant dark (&:is(.dark *));\n\n@theme inline {{\n"
         );
         css.push_str(&format!(
             "  --font-{}: {};\n  --font-heading: {};\n",

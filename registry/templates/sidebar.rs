@@ -1,6 +1,8 @@
 use super::icons::SIDEBAR_TOGGLE;
 use super::icons::icon;
-use leptos::{html, prelude::*};
+use super::sheet::{SheetSide, sheet, sheet_description, sheet_header, sheet_title};
+use leptos::{ev, html, prelude::*, wasm_bindgen::JsCast};
+use leptos_aria_utils::{focus_safely, is_tabbable};
 use tailwind_variants::tv;
 
 tv! {
@@ -26,9 +28,12 @@ tv! {
             menu_sub: "{{sidebar.SidebarMenuSub.ul1}}",
             menu_sub_item: "{{sidebar.SidebarMenuSubItem.li1}}",
             menu_sub_button: "{{sidebar.SidebarMenuSubButton.LinkPrimitive1}}",
-            base: "{{sidebar.Sidebar.div1}} group peer [--sidebar-width:16rem] max-md:fixed max-md:inset-y-0 max-md:z-40 max-md:shadow-lg data-[side=right]:order-last data-[side=right]:end-0 data-[side=left]:start-0 data-[collapsible=icon]:w-12 data-[collapsible=offcanvas]:hidden data-[variant=floating]:p-2 data-[variant=inset]:p-2",
-            trigger: "{{sidebar.SidebarTrigger.Button1}} {{button.base}} {{button.size.icon-sm}} {{button.variant.ghost}}",
-            inner: "{{sidebar.Sidebar.div6}} min-h-0",
+            base: "{{sidebar.Sidebar.div3}}",
+            static_panel: "{{sidebar.Sidebar.div1}}",
+            gap: "{{sidebar.Sidebar.div4}}",
+            container: "{{sidebar.Sidebar.div5}}",
+            trigger: "{{button.base}} {{button.variant.ghost}} {{button.size.icon-sm}} {{sidebar.SidebarTrigger.Button1}} aria-expanded:bg-transparent aria-expanded:text-inherit aria-expanded:hover:bg-muted",
+            inner: "{{sidebar.Sidebar.div6}}",
             rail: "{{sidebar.SidebarRail.button1}}",
         },
         variants: {
@@ -51,9 +56,9 @@ tv! {
                 None => { base: "" },
             },
             appearance: {
-                Sidebar => { base: "" },
-                Floating => { base: "" },
-                Inset => { base: "" },
+                Sidebar => { gap: "group-data-[collapsible=icon]:w-(--sidebar-width-icon)", container: "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l" },
+                Floating => { gap: "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]", container: "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]" },
+                Inset => { gap: "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]", container: "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]" },
             },
         },
         defaults: { variant: Default, size: Default, side: Left, collapsible: Offcanvas, appearance: Sidebar },
@@ -63,6 +68,7 @@ tv! {
 pub fn sidebar_provider() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
     html::div()
         .attr("data-slot", "sidebar-wrapper")
+        .style("--sidebar-width:16rem;--sidebar-width-icon:3rem")
         .class(sidebar_style().provider().classes())
 }
 
@@ -155,14 +161,20 @@ pub use sidebar_style::Variant as SidebarMenuButtonVariant;
 pub struct SidebarMenuButtonBuilder {
     variant: SidebarMenuButtonVariant,
     size: SidebarMenuButtonSize,
+    active: Signal<bool>,
 }
 pub fn sidebar_menu_button() -> SidebarMenuButtonBuilder {
     SidebarMenuButtonBuilder {
         variant: SidebarMenuButtonVariant::Default,
         size: SidebarMenuButtonSize::Default,
+        active: false.into(),
     }
 }
 impl SidebarMenuButtonBuilder {
+    pub fn active(mut self, active: impl Into<Signal<bool>>) -> Self {
+        self.active = active.into();
+        self
+    }
     pub fn variant(mut self, value: SidebarMenuButtonVariant) -> Self {
         self.variant = value;
         self
@@ -177,6 +189,7 @@ impl SidebarMenuButtonBuilder {
             .attr("data-slot", "sidebar-menu-button")
             .attr("data-sidebar", "menu-button")
             .attr("type", "button")
+            .attr("data-active", move || self.active.get().to_string())
             .attr("data-variant", self.variant.as_str())
             .attr("data-size", self.size.as_str())
             .class(
@@ -239,39 +252,123 @@ pub fn sidebar_menu_sub_button() -> html::HtmlElement<html::A, impl leptos::attr
 pub struct SidebarState {
     pub open: RwSignal<bool>,
     id: StoredValue<String>,
+    mobile: RwSignal<bool>,
+    mobile_open: RwSignal<bool>,
 }
 impl SidebarState {
     pub fn new(id: impl Into<String>, initially_open: bool) -> Self {
-        let open = RwSignal::new(initially_open);
+        let state = Self {
+            open: RwSignal::new(initially_open),
+            id: StoredValue::new(id.into()),
+            mobile: RwSignal::new(false),
+            mobile_open: RwSignal::new(false),
+        };
         Effect::new(move |_| {
+            // The physical Sheet must close (and unlock scrolling) on desktop,
+            // without forgetting its open state the next time we go narrow.
+            let resume_open = std::cell::Cell::new(false);
+            let resize = move || {
+                if let Some(width) = window().inner_width().ok().and_then(|v| v.as_f64()) {
+                    let mobile = width < 768.;
+                    if mobile != state.mobile.get_untracked() {
+                        if mobile {
+                            state.mobile_open.set(resume_open.get());
+                        } else {
+                            resume_open.set(state.mobile_open.get_untracked());
+                            state.mobile_open.set(false);
+                        }
+                        state.mobile.set(mobile);
+                    }
+                }
+            };
+            resize();
+            let on_resize = window_event_listener(leptos::ev::resize, move |_| resize());
             let listener = window_event_listener(leptos::ev::keydown, move |e| {
                 if (e.meta_key() || e.ctrl_key()) && e.key().eq_ignore_ascii_case("b") {
                     e.prevent_default();
-                    open.update(|v| *v = !*v);
+                    state.toggle();
                 }
             });
-            on_cleanup(move || listener.remove());
+            on_cleanup(move || {
+                listener.remove();
+                on_resize.remove();
+            });
         });
-        Self {
-            open,
-            id: StoredValue::new(id.into()),
+        state
+    }
+    fn expanded(self) -> bool {
+        if self.mobile.get() {
+            self.mobile_open.get()
+        } else {
+            self.open.get()
         }
+    }
+    fn toggle(self) {
+        let open = if self.mobile.get_untracked() {
+            self.mobile_open
+        } else {
+            self.open
+        };
+        open.update(|v| *v = !*v);
     }
 }
 pub fn sidebar_trigger(state: SidebarState) -> impl IntoView {
     html::button()
         .attr("type", "button")
         .attr("data-slot", "sidebar-trigger")
-        .attr("aria-label", "Toggle sidebar")
+        .attr("data-sidebar", "trigger")
+        .attr("aria-label", "Toggle Sidebar")
         .attr("aria-controls", state.id.get_value())
-        .attr("aria-expanded", move || state.open.get().to_string())
+        .attr("aria-expanded", move || state.expanded().to_string())
         .class(sidebar_style().trigger().classes())
-        .on(leptos::ev::click, move |_| state.open.update(|v| *v = !*v))
+        .on(leptos::ev::click, move |_| state.toggle())
         .child(icon(SIDEBAR_TOGGLE, String::new()))
 }
 pub use sidebar_style::{
     Appearance as SidebarAppearance, Collapsible as SidebarCollapsible, Side as SidebarSide,
 };
+
+// A native modal makes the background inert, but at the ends of its tab order
+// Chromium moves focus to browser chrome. The reference Sheet wraps instead.
+fn wrap_sheet_tab(e: ev::KeyboardEvent) {
+    if e.key() != "Tab" || e.default_prevented() || e.ctrl_key() || e.alt_key() || e.meta_key() {
+        return;
+    }
+    let Some(active) = document().active_element() else {
+        return;
+    };
+    let Some(dialog) = active.closest("dialog").ok().flatten() else {
+        return;
+    };
+    if !dialog.has_attribute("data-mobile") {
+        return;
+    }
+    let Ok(elements) = dialog.query_selector_all("*") else {
+        return;
+    };
+    let mut stops = (0..elements.length())
+        .filter_map(|i| {
+            elements
+                .item(i)?
+                .dyn_into::<leptos::web_sys::Element>()
+                .ok()
+        })
+        .filter(is_tabbable);
+    let Some(first) = stops.next() else { return };
+    let last = stops.next_back().unwrap_or_else(|| first.clone());
+    let target = if e.shift_key()
+        && (active == first || active.get_attribute("data-slot").as_deref() == Some("sheet"))
+    {
+        last
+    } else if !e.shift_key() && active == last {
+        first
+    } else {
+        return;
+    };
+    e.prevent_default();
+    focus_safely(target);
+}
+
 pub struct SidebarBuilder {
     state: SidebarState,
     side: SidebarSide,
@@ -300,39 +397,112 @@ impl SidebarBuilder {
         self
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
-        let open = self.state.open;
+        let state = self.state;
         let mode = self.collapsible;
-        html::aside()
-            .id(self.state.id.get_value())
+        // Standalone sidebars need the same widths as a provider. Otherwise
+        // the offcanvas offset is invalid and a collapsed panel still intercepts clicks.
+        const STANDALONE: &str = "[&:not([data-slot=sidebar-wrapper]_*)]:[--sidebar-width:16rem] [&:not([data-slot=sidebar-wrapper]_*)]:[--sidebar-width-icon:3rem]";
+        if matches!(mode, SidebarCollapsible::None) {
+            return html::aside()
+                .id(self.state.id.get_value())
+                .attr("data-slot", "sidebar")
+                .class(sidebar_style().static_panel().class(STANDALONE).classes())
+                .child(child)
+                .into_any();
+        }
+        let desktop_host = NodeRef::<html::Div>::new();
+        let mobile_host = NodeRef::<html::Div>::new();
+        let inner = NodeRef::<html::Div>::new();
+        // `child` is a view, not a factory. Move its hydrated root rather than
+        // duplicating ids/listeners or asking callers to rebuild it on resize.
+        Effect::new(move |_| {
+            let host = if state.mobile.get() {
+                mobile_host
+            } else {
+                desktop_host
+            };
+            if let (Some(host), Some(inner)) = (host.get(), inner.get()) {
+                if inner.parent_element().as_ref() != Some(host.as_ref()) {
+                    let _ = host.append_child(&inner);
+                }
+            }
+        });
+        let mobile = sheet(state.mobile_open, "Sidebar")
+            .side(match self.side {
+                SidebarSide::Left => SheetSide::Left,
+                SidebarSide::Right => SheetSide::Right,
+            })
+            .child((
+                sheet_header().class(("sr-only", true)).child((
+                    sheet_title().child("Sidebar"),
+                    sheet_description().child("Displays the mobile sidebar."),
+                )),
+                html::div()
+                    .node_ref(mobile_host)
+                    .class("flex h-full w-full flex-col"),
+            ))
+            .attr("id", move || {
+                state.mobile.get().then(|| state.id.get_value())
+            })
+            .attr("data-sidebar", "sidebar")
+            .attr("data-mobile", "true")
+            .attr("style", "--sidebar-width:18rem")
+            .add_any_attr(ev::on(ev::keydown, wrap_sheet_tab))
+            .add_any_attr(leptos::tachys::html::class::class((
+                "[&>[data-slot=sheet-content]]:bg-sidebar",
+                true,
+            )))
+            .add_any_attr(leptos::tachys::html::class::class((
+                "[&>[data-slot=sheet-content]]:text-sidebar-foreground",
+                true,
+            )));
+        let style = sidebar_style().appearance(self.variant);
+        let desktop = html::aside()
+            .id(move || (!state.mobile.get()).then(|| state.id.get_value()))
             .attr("data-slot", "sidebar")
             .attr("data-side", self.side.as_str())
             .attr("data-variant", self.variant.as_str())
             .attr("data-state", move || {
-                if open.get() || matches!(mode, SidebarCollapsible::None) {
+                if state.open.get() {
                     "expanded"
                 } else {
                     "collapsed"
                 }
             })
             .attr("data-collapsible", move || {
-                if open.get() { "" } else { mode.as_str() }
+                if state.open.get() { "" } else { mode.as_str() }
             })
-            .class(sidebar_style().base().classes())
-            .child(
+            .class(style.base().class(STANDALONE).classes())
+            .child((
                 html::div()
-                    .attr("data-sidebar", "sidebar")
-                    .attr("data-slot", "sidebar-inner")
-                    .class(sidebar_style().inner().classes())
-                    .child(child),
-            )
+                    .attr("data-slot", "sidebar-gap")
+                    .class(style.gap().classes()),
+                html::div()
+                    .node_ref(desktop_host)
+                    .attr("data-slot", "sidebar-container")
+                    .attr("data-side", self.side.as_str())
+                    .class(style.container().classes())
+                    .child(
+                        html::div()
+                            .node_ref(inner)
+                            .attr("data-sidebar", "sidebar")
+                            .attr("data-slot", "sidebar-inner")
+                            .class(style.inner().classes())
+                            .child(child),
+                    ),
+            ));
+        (desktop, mobile).into_any()
     }
 }
 pub fn sidebar_rail(state: SidebarState) -> impl IntoView {
     html::button()
         .attr("type", "button")
-        .attr("aria-label", "Toggle sidebar")
+        .attr("aria-label", "Toggle Sidebar")
+        .attr("title", "Toggle Sidebar")
+        .attr("tabindex", "-1")
+        .attr("data-sidebar", "rail")
         .attr("aria-controls", state.id.get_value())
         .attr("data-slot", "sidebar-rail")
         .class(sidebar_style().rail().classes())
-        .on(leptos::ev::click, move |_| state.open.update(|v| *v = !*v))
+        .on(leptos::ev::click, move |_| state.toggle())
 }

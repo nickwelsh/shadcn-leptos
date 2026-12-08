@@ -6,6 +6,13 @@ tv! {
         slots: {
             base: "{{menubar.Menubar.MenubarPrimitive1}}",
             trigger: "{{menubar.MenubarTrigger.DropdownMenuTrigger1}}",
+            content: "{{menubar.MenubarContent.DropdownMenuContent1}} overflow-x-hidden overflow-y-auto dark:ring-foreground/10 [&>span:first-child]:sr-only [&>[role=menu]]:outline-hidden",
+            item: "{{menubar.MenubarItem.DropdownMenuItem1}}",
+            checkbox: "{{menubar.MenubarCheckboxItem.MenuPrimitive_CheckboxItem1}}",
+            radio: "{{menubar.MenubarRadioItem.MenuPrimitive_RadioItem1}}",
+            separator: "{{menubar.MenubarSeparator.DropdownMenuSeparator1}}",
+            label: "{{menubar.MenubarLabel.DropdownMenuLabel1}}",
+            shortcut: "{{menubar.MenubarShortcut.DropdownMenuShortcut1}}",
         },
     }
 }
@@ -47,8 +54,9 @@ impl MenubarBuilder {
                     .add_any_attr(leptos::ev::on(leptos::ev::keydown, move |event| {
                         use leptos::wasm_bindgen::JsCast;
                         let Some(bar) = event
-                            .current_target()
+                            .target()
                             .and_then(|el| el.dyn_into::<leptos::web_sys::Element>().ok())
+                            .and_then(|el| el.closest("[role=menubar]").ok().flatten())
                         else {
                             return;
                         };
@@ -109,14 +117,53 @@ impl MenubarBuilder {
     }
 }
 
-pub use super::dropdown_menu::{
-    dropdown_menu_checkbox_item as menubar_checkbox_item, dropdown_menu_item as menubar_item,
-    dropdown_menu_label as menubar_label, dropdown_menu_radio_item as menubar_radio_item,
-    dropdown_menu_separator as menubar_separator, dropdown_menu_shortcut as menubar_shortcut,
-};
+use super::dropdown_menu::{self, DropdownMenuItemBuilder};
+
+pub fn menubar_item(key: impl Into<String>) -> DropdownMenuItemBuilder {
+    dropdown_menu::dropdown_menu_item(key)
+        .menubar_part("menubar-item", menubar_style().item().classes())
+}
+pub fn menubar_checkbox_item(
+    key: impl Into<String>,
+    checked: RwSignal<bool>,
+) -> DropdownMenuItemBuilder {
+    dropdown_menu::dropdown_menu_checkbox_item(key, checked).menubar_part(
+        "menubar-checkbox-item",
+        menubar_style().checkbox().classes(),
+    )
+}
+pub fn menubar_radio_item(
+    key: impl Into<String>,
+    selected: RwSignal<String>,
+) -> DropdownMenuItemBuilder {
+    dropdown_menu::dropdown_menu_radio_item(key, selected)
+        .menubar_part("menubar-radio-item", menubar_style().radio().classes())
+}
+pub fn menubar_separator()
+-> leptos::html::HtmlElement<leptos::html::Hr, impl leptos::attr::Attribute, ()> {
+    leptos::html::hr()
+        .attr("data-slot", "menubar-separator")
+        .style("border:0")
+        .class(menubar_style().separator().classes())
+}
+pub fn menubar_label()
+-> leptos::html::HtmlElement<leptos::html::Div, impl leptos::attr::Attribute, ()> {
+    leptos::html::div()
+        .attr("data-slot", "menubar-label")
+        .class(menubar_style().label().classes())
+}
+pub fn menubar_shortcut()
+-> leptos::html::HtmlElement<leptos::html::Span, impl leptos::attr::Attribute, ()> {
+    leptos::html::span()
+        .attr("data-slot", "menubar-shortcut")
+        .class(menubar_style().shortcut().classes())
+}
 
 pub fn menubar_menu(label: impl Into<String>) -> super::dropdown_menu::DropdownMenuBuilder {
-    super::dropdown_menu::dropdown_menu(label).class(menubar_style().trigger().classes())
+    super::dropdown_menu::dropdown_menu(label).menubar_parts(
+        menubar_style().trigger().classes(),
+        menubar_style().content().classes(),
+    )
 }
 
 pub use super::dropdown_menu::dropdown_menu_sub as menubar_sub;

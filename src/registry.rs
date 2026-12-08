@@ -59,13 +59,16 @@ macro_rules! component {
 }
 const CATALOG: &[Component] = include!("catalog.rs");
 
-// Shared implementation installed only through the public menu families.
-const MENU_SUPPORT: Component = component!(
-    "menu-support",
-    &[aria("leptos_aria_list_box"), aria("leptos_aria_menu")],
-    &[],
-    &[]
-);
+// Implementation modules are installed only through the public components.
+const SUPPORT: &[Component] = &[
+    component!(
+        "menu-support",
+        &[aria("leptos_aria_list_box"), aria("leptos_aria_menu")],
+        &[],
+        &[]
+    ),
+    component!("preview-portal", &[], &[], &[]),
+];
 
 pub fn names() -> impl Iterator<Item = &'static str> {
     CATALOG.iter().map(|item| item.name)
@@ -107,13 +110,13 @@ fn render(
                 },
             );
         if slot == "select.popup" {
-            // The Rust overlay is anchored inside the trigger's relative container.
+            // SelectContent centers the popup when its minimum width exceeds the trigger.
             classes = classes
                 .split_whitespace()
                 .filter(|v| !matches!(*v, "relative" | "w-(--trigger-width)"))
                 .collect::<Vec<_>>()
                 .join(" ");
-            classes.push_str(" absolute start-0 top-full mt-1 w-full max-h-72");
+            classes.push_str(" fixed [position-anchor:--select-trigger] [position-area:bottom_span-all] [justify-self:anchor-center] [position-try-fallbacks:flip-block] my-1 w-[anchor-size(width)] max-h-72");
         }
         // The fork exposes focused and disabled as boolean-valued attributes.
         classes = classes
@@ -167,7 +170,7 @@ fn resolve(
 ) -> Result<()> {
     let item = CATALOG
         .iter()
-        .chain(std::iter::once(&MENU_SUPPORT))
+        .chain(SUPPORT)
         .find(|c| c.name == name)
         .with_context(|| {
             format!("unknown component {name}. Run shadcn-leptos list for available components")
@@ -186,8 +189,8 @@ pub fn add(edits: &mut Edits<'_>, preset: &Preset, components: &[String]) -> Res
     let mut installed = BTreeSet::new();
     for name in components {
         anyhow::ensure!(
-            name != MENU_SUPPORT.name,
-            "menu-support is installed as a dependency of a menu"
+            !SUPPORT.iter().any(|module| name == module.name),
+            "{name} is installed as a component dependency"
         );
         resolve(name, &mut installed, &mut ordered)?;
     }
@@ -300,11 +303,19 @@ fn install_icons(
     // Earlier installs parsed a complete SVG as an SVG fragment, wrapping
     // client-mounted icons in a <g>. Upgrade only the original helper.
     const HELPER: &str = include_str!("../registry/templates/icons.rs");
-    let previous = HELPER.replace("tachys::html::InertElement", "tachys::svg::InertElement");
+    let (original, slotted) = HELPER.split_once("\npub(super) fn icon_with_slot").unwrap();
+    let previous = original.replace("tachys::html::InertElement", "tachys::svg::InertElement");
     if let Some(roles) = content.strip_prefix(&previous) {
-        content = format!("{HELPER}{roles}");
+        content = format!("{original}{roles}");
     }
     let parsed = syn::parse_file(&content).context("parse icons.rs")?;
+    if !parsed
+        .items
+        .iter()
+        .any(|i| matches!(i, syn::Item::Fn(f) if f.sig.ident == "icon_with_slot"))
+    {
+        content.push_str(&format!("\npub(super) fn icon_with_slot{slotted}"));
+    }
     let family_icons = icons.get(family).context("unknown icon family")?;
     for &role in roles {
         let icon = family_icons

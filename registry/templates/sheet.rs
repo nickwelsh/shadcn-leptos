@@ -4,7 +4,9 @@ use tailwind_variants::tv;
 tv! {
     pub sheet_style {
         slots: {
-            base: "{{sheet.Sheet.ModalPrimitive1}} m-0 not-open:hidden backdrop:bg-black/30",
+            base: "{{sheet.Sheet.ModalPrimitive1}}",
+            overlay: "{{sheet.SheetOverlay.ModalOverlayPrimitive1}}",
+            close: "{{sheet.Sheet.SheetClose1}}",
             header: "{{sheet.SheetHeader.div1}}",
             footer: "{{sheet.SheetFooter.div1}}",
             title: "{{sheet.SheetTitle.Heading1}}",
@@ -54,12 +56,16 @@ pub struct SheetBuilder {
     open: RwSignal<bool>,
     label: String,
     side: SheetSide,
+    dismissable: bool,
+    show_close_button: bool,
 }
 pub fn sheet(open: RwSignal<bool>, label: impl Into<String>) -> SheetBuilder {
     SheetBuilder {
         open,
         label: label.into(),
         side: SheetSide::Right,
+        dismissable: true,
+        show_close_button: true,
     }
 }
 impl SheetBuilder {
@@ -67,16 +73,33 @@ impl SheetBuilder {
         self.side = side;
         self
     }
+
+    pub fn dismissable(mut self, dismissable: bool) -> Self {
+        self.dismissable = dismissable;
+        self
+    }
+
+    pub fn show_close_button(mut self, show: bool) -> Self {
+        self.show_close_button = show;
+        self
+    }
+
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         let open = self.open;
+        let close = self.show_close_button.then(|| {
+            super::dialog::icon_close(open, "sheet-close", sheet_style().close().classes())
+        });
         super::dialog::modal_surface(
             open,
             self.label,
             "dialog",
-            "sheet-content",
-            sheet_style().base().classes(),
+            "sheet-overlay",
+            sheet_style().overlay().classes(),
+            self.dismissable,
         )
-        .attr("data-side", self.side.as_str())
-        .child(child)
+        .child(html::div().attr("data-slot", "sheet-content").attr("data-side", self.side.as_str()).class(sheet_style().base().classes())
+            .child(html::section().attr("data-slot", "sheet").attr("tabindex", "-1").attr("autofocus", "")
+                .class("[display:inherit] h-full max-h-[inherit] [flex-direction:inherit] [gap:inherit] outline-none")
+                .child((child, close))))
     }
 }

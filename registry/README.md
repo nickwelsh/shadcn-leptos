@@ -6,7 +6,7 @@ To refresh the snapshots, collect `packages/registry/src/preset/preset.ts`, `app
 
 Register a new family with its template, crates, component dependencies, and icon roles in [the catalog](../src/catalog.rs). The installer walks the dependency list and embeds only the requested templates and roles in the consuming project.
 
-`icons.json` maps component icon roles to artwork in each supported Iconify collection. Its filenames use Iconify 0.3.1's offline format, including the first eight BLAKE3 digest bytes of the default SVG request URL (with the empty query string). Each installed app receives the selected SVGs and their license. [Iconify collections](https://github.com/iconify/icon-sets/blob/master/collections.md)
+`icons.json` stores the SVG rendered by shadcn's icon libraries for each component role. To regenerate the artwork, run `npm ci --prefix tests`, then `node tools/import-icons.cjs UPSTREAM_CHECKOUT` with the pinned shadcn checkout. Add `--check` for a read-only comparison. Icon IDs and filenames retain Iconify 0.3.1's offline format, including the first eight BLAKE3 digest bytes of the default SVG request URL (with the empty query string). Each installed app receives the selected SVGs and their license. [Iconify collections](https://github.com/iconify/icon-sets/blob/master/collections.md)
 
 
 The shared Tailwind variants and utilities in `css/utilities.css` come from the same upstream revision. Save shadcn’s published `tailwind.css` alongside the input snapshots when refreshing the registry. `css/animations.css` is the distribution stylesheet from tw-animate-css 1.4.0. The CLI installs both stylesheets and their licenses in apps that use the offline registry.

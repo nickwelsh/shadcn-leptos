@@ -1,5 +1,5 @@
-use super::icons::COMMAND_SEARCH;
 use super::icons::icon;
+use super::icons::{COMMAND_CHECK, COMMAND_SEARCH};
 use leptos::{html, prelude::*};
 use tailwind_variants::tv;
 
@@ -12,7 +12,10 @@ tv! {
             item: "{{command.CommandItem.MenuItem1}}",
             empty: "{{command.CommandEmpty.div1}}",
             wrapper: "{{command.CommandInput.SearchField1}}",
+            group: "{{input-group.InputGroup.Group1}} {{command.CommandInput.InputGroup1}}",
+            addon: "{{input-group.InputGroupAddon.div1}} {{input-group.inputGroupAddonVariants.align.inline-start}}",
             icon: "{{command.CommandInput.IconPlaceholder1}}",
+            check: "{{command.CommandItem.IconPlaceholder1}}",
         },
     }
 }
@@ -51,6 +54,8 @@ impl CommandBuilder {
         let items = StoredValue::new(items.into_iter().collect::<Vec<_>>());
         let query = RwSignal::new(String::new());
         let active = RwSignal::new(0usize);
+        let navigating = RwSignal::new(false);
+        let input_ref = NodeRef::<html::Input>::new();
         let list_id = format!("{}-list", self.id);
         let ids = StoredValue::new(self.id);
         let matches = Memo::new(move |_| {
@@ -70,9 +75,11 @@ impl CommandBuilder {
             })
         };
         let input = html::input()
+            .node_ref(input_ref)
+            .attr("data-slot", "command-input")
             .attr("type", "search")
-            .attr("role", "combobox")
-            .attr("aria-expanded", "true")
+            .attr("autocomplete", "off")
+            .attr("spellcheck", "false")
             .attr("aria-autocomplete", "list")
             .attr("aria-label", self.label.clone())
             .attr("aria-controls", list_id.clone())
@@ -86,6 +93,7 @@ impl CommandBuilder {
             .on(leptos::ev::input, move |e| {
                 query.set(event_target_value(&e));
                 active.set(0);
+                navigating.set(false);
             })
             .on(leptos::ev::keydown, move |e| {
                 let len = matches.with_untracked(Vec::len);
@@ -94,16 +102,26 @@ impl CommandBuilder {
                 }
                 let cur = active.get_untracked();
                 match e.key().as_str() {
-                    "ArrowDown" => active.set((cur + 1) % len),
-                    "ArrowUp" => active.set((cur + len - 1) % len),
+                    "ArrowDown" => active.set(if navigating.get_untracked() {
+                        (cur + 1) % len
+                    } else {
+                        0
+                    }),
+                    "ArrowUp" => active.set(if navigating.get_untracked() {
+                        (cur + len - 1) % len
+                    } else {
+                        len - 1
+                    }),
                     "Enter" => matches.with_untracked(|v| choose(v[cur])),
                     _ => return,
                 }
+                navigating.set(true);
                 e.prevent_default();
             });
         let list = html::div()
             .id(list_id)
-            .attr("role", "listbox")
+            .attr("data-slot", "command-list")
+            .attr("role", "menu")
             .attr("aria-label", self.label)
             .class(command_style().list().classes())
             .child(move || {
@@ -114,13 +132,21 @@ impl CommandBuilder {
                     .map(|(pos, i)| {
                         html::div()
                             .id(format!("{}-option-{i}", ids.get_value()))
-                            .attr("role", "option")
+                            .attr("role", "menuitem")
                             .attr("data-slot", "command-item")
-                            .attr("aria-selected", move || (active.get() == pos).to_string())
+                            .attr("data-focused", move || {
+                                (navigating.get() && active.get() == pos).then_some("true")
+                            })
                             .class(command_style().item().classes())
-                            .on(leptos::ev::pointermove, move |_| active.set(pos))
+                            .on(leptos::ev::pointermove, move |_| {
+                                active.set(pos);
+                                navigating.set(true);
+                            })
                             .on(leptos::ev::click, move |_| choose(i))
-                            .child(items.with_value(|all| all[i].label.clone()))
+                            .child((
+                                items.with_value(|all| all[i].label.clone()),
+                                icon(COMMAND_CHECK, command_style().check().classes()),
+                            ))
                     })
                     .collect_view()
             });
@@ -129,13 +155,32 @@ impl CommandBuilder {
             .class(command_style().base().classes())
             .child((
                 html::div()
+                    .attr("role", "search")
+                    .attr("data-slot", "command-input-wrapper")
                     .class(command_style().wrapper().classes())
-                    .child((
-                        icon(COMMAND_SEARCH, command_style().icon().classes()),
-                        input,
-                    )),
+                    .child(
+                        html::div()
+                            .attr("data-slot", "input-group")
+                            .attr("role", "group")
+                            .class(command_style().group().classes())
+                            .child((
+                                input,
+                                html::div()
+                                    .attr("role", "group")
+                                    .attr("data-slot", "input-group-addon")
+                                    .attr("data-align", "inline-start")
+                                    .class(command_style().addon().classes())
+                                    .on(leptos::ev::click, move |_| {
+                                        if let Some(input) = input_ref.get_untracked() {
+                                            let _ = input.focus();
+                                        }
+                                    })
+                                    .child(icon(COMMAND_SEARCH, command_style().icon().classes())),
+                            )),
+                    ),
                 list,
-                html::p()
+                html::div()
+                    .attr("data-slot", "command-empty")
                     .attr("role", "status")
                     .hidden(move || !matches.get().is_empty())
                     .class(command_style().empty().classes())

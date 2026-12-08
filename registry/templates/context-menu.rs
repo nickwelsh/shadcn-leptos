@@ -6,18 +6,19 @@ use tailwind_variants::tv;
 tv! {
     pub context_menu_style {
         slots: {
-            submenu: "relative",
-            submenu_trigger: "{{context-menu.ContextMenuSubTrigger.MenuItemPrimitive1}}",
+            submenu: "[anchor-scope:--submenu-trigger]",
+            submenu_trigger: "{{context-menu.ContextMenuSubTrigger.MenuItemPrimitive1}} w-full",
             submenu_arrow: "{{context-menu.ContextMenuSubTrigger.IconPlaceholder1}}",
-            submenu_panel: "absolute start-full top-0 z-50",
-            position: "fixed z-50",
-            base: "{{context-menu.ContextMenu.PopoverPrimitive1}} z-50",
+            submenu_content: "{{context-menu.ContextMenuSubContent.ContextMenu1}}",
+            submenu_panel: "fixed z-50 -mt-[3px] [position-anchor:--submenu-trigger] [position-area:inline-end_span-block-end] [align-self:start] [position-try-fallbacks:flip-inline]",
+            position: "pointer-events-auto absolute z-50",
+            base: "{{context-menu.ContextMenu.PopoverPrimitive1}} [&>span:first-child]:sr-only [&>[role=menu]]:overflow-x-hidden [&>[role=menu]]:overflow-y-auto [&>[role=menu]]:outline-hidden",
             item: "{{context-menu.ContextMenuItem.MenuItemPrimitive1}}",
             group: "{{context-menu.ContextMenuGroup.MenuSectionPrimitive1}}",
             label: "{{context-menu.ContextMenuLabel.HeaderPrimitive1}}",
             separator: "{{context-menu.ContextMenuSeparator.SeparatorPrimitive1}}",
             shortcut: "{{context-menu.ContextMenuShortcut.span1}}",
-            check: "absolute end-2 inline-flex size-4 items-center justify-center [&_svg]:size-3.5",
+            check: "{{context-menu.ContextMenuItem.span1}}",
         },
         variants: {
             selection_mode: {
@@ -153,14 +154,21 @@ impl ContextMenuItemBuilder {
         self.props.children = Children::to_children(move || {
             let child = children();
             (
-                child,
                 self.checked.map(|value| {
                     html::span()
-                        .hidden(move || !value.get())
+                        .attr(
+                            "data-slot",
+                            if self.mode == context_menu_style::SelectionMode::Single {
+                                "context-menu-radio-item-indicator"
+                            } else {
+                                "context-menu-checkbox-item-indicator"
+                            },
+                        )
                         .attr("aria-hidden", "true")
                         .class(context_menu_style().check().classes())
-                        .child(icon(CONTEXT_MENU_CHECK, String::new()))
+                        .child(move || value.get().then(|| icon(CONTEXT_MENU_CHECK, String::new())))
                 }),
+                child,
             )
         });
         Unsuspend::new(move || {
@@ -191,6 +199,7 @@ impl ContextMenuItemBuilder {
 
 pub fn context_menu_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
     html::div()
+        .role("group")
         .attr("data-slot", "context-menu-group")
         .class(context_menu_style().group().classes())
 }
@@ -203,6 +212,7 @@ pub fn context_menu_label() -> html::HtmlElement<html::Div, impl leptos::attr::A
 
 pub fn context_menu_separator() -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
     html::hr()
+        .style("border:0")
         .attr("data-slot", "context-menu-separator")
         .class(context_menu_style().separator().classes())
 }
@@ -233,10 +243,59 @@ impl ContextMenuBuilder {
         let point = RwSignal::new((0, 0));
         let panel = NodeRef::<html::Div>::new();
         let trigger = NodeRef::<html::Div>::new();
+        let layer = NodeRef::<html::Div>::new();
+        let position = RwSignal::new((0., 0.));
+        let placement = RwSignal::new("bottom");
+        let entering = RwSignal::new(false);
+        let collection = super::menu_support::InitialFocus(StoredValue::new(None));
+        let return_to = StoredValue::new_local(None::<leptos::web_sys::HtmlElement>);
         use_overlay_dismiss(panel, open.into(), Box::new(move || open.set(false)));
+        Effect::new(move |_| {
+            if !open.get() {
+                return;
+            }
+            let (Some(layer), Some(target), Some(panel)) =
+                (layer.get(), trigger.get(), panel.get())
+            else {
+                return;
+            };
+            let Some(home) = layer.parent_node() else {
+                return;
+            };
+            let mount = target
+                .closest("dialog:modal, :popover-open")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| document().body().expect("document body").into());
+            let _ = mount.append_child(&layer);
+            let (x, y) = point.get();
+            let origin = layer.get_bounding_client_rect();
+            let popup = panel.get_bounding_client_rect();
+            let viewport = document().document_element().expect("document element");
+            let x = (x as f64)
+                .min(viewport.client_width() as f64 - popup.width() - 12.)
+                .max(12.);
+            let below = y as f64 + 4.;
+            let above = below + popup.height() > viewport.client_height() as f64 - 12.;
+            placement.set(if above { "top" } else { "bottom" });
+            entering.set(true);
+            let y = if above {
+                (y as f64 - popup.height() - 4.).max(12.)
+            } else {
+                below
+            };
+            position.set((x - origin.x(), y - origin.y()));
+            let nodes = StoredValue::new_local((home, layer));
+            on_cleanup(move || {
+                nodes.with_value(|(home, layer)| {
+                    let _ = home.append_child(layer);
+                })
+            });
+        });
         Effect::new(move |previous: Option<bool>| {
             let showing = open.get();
             if showing {
+                collection.selected_or_none();
                 if let Some(menu) = panel
                     .get()
                     .and_then(|e| e.query_selector("[role=menu]").ok().flatten())
@@ -247,7 +306,7 @@ impl ContextMenuBuilder {
                     }
                 }
             } else if previous == Some(true) {
-                if let Some(el) = trigger.get() {
+                if let Some(el) = return_to.get_value() {
                     let _ = el.focus();
                 }
             }
@@ -257,35 +316,106 @@ impl ContextMenuBuilder {
             .node_ref(panel)
             .attr("hidden", move || !open.get())
             .class(context_menu_style().position().classes())
-            .style(move || format!("left:{}px;top:{}px", point.get().0, point.get().1))
-            .child(
-                context_menu_content()
-                    .open(open)
-                    .label(self.label.clone())
-                    .child(child),
-            );
+            .style(move || {
+                format!(
+                    "left:{}px;top:{}px;--trigger-anchor-point:0px {}",
+                    position.get().0,
+                    position.get().1,
+                    if placement.get() == "top" {
+                        "100%"
+                    } else {
+                        "0px"
+                    }
+                )
+            })
+            .child({
+                let owner = Owner::new();
+                let content = owner.with(|| {
+                    provide_context(collection);
+                    provide_context(leptos_aria_menu::MenuTriggerContext { is_open: open });
+                    context_menu_content()
+                        .open(open)
+                        .label(self.label.clone())
+                        .child(child)
+                        .add_any_attr(leptos::attr::custom::custom_attribute(
+                            "data-placement",
+                            move || placement.get(),
+                        ))
+                        .add_any_attr(leptos::attr::custom::custom_attribute(
+                            "data-entering",
+                            move || (open.get() && entering.get()).then_some(""),
+                        ))
+                        .add_any_attr(leptos::ev::on(leptos::ev::animationend, move |e| {
+                            if e.target() == e.current_target() {
+                                entering.set(false);
+                            }
+                        }))
+                });
+                leptos::tachys::reactive_graph::OwnedView::new_with_owner(content, owner)
+            });
         let target = html::div()
             .node_ref(trigger)
-            .attr("tabindex", "0")
+            .attr("tabindex", move || {
+                if trigger.get().is_some_and(|el| {
+                    el.query_selector("button,a[href],input,select,textarea,[tabindex]")
+                        .ok()
+                        .flatten()
+                        .is_some()
+                }) {
+                    "-1"
+                } else {
+                    "0"
+                }
+            })
             .attr("aria-label", self.label)
-            .attr("aria-haspopup", "menu")
             .on(leptos::ev::contextmenu, move |e| {
+                use leptos::wasm_bindgen::JsCast;
                 e.prevent_default();
+                e.stop_propagation();
+                return_to.set_value(
+                    e.target()
+                        .and_then(|el| el.dyn_into::<leptos::web_sys::Element>().ok())
+                        .and_then(|el| el.closest("button,a[href],[tabindex]").ok().flatten())
+                        .and_then(|el| el.dyn_into().ok()),
+                );
                 point.set((e.client_x(), e.client_y()));
                 open.set(true);
             })
             .on(leptos::ev::keydown, move |e| {
                 if e.key() == "ContextMenu" || (e.shift_key() && e.key() == "F10") {
                     e.prevent_default();
-                    if let Some(el) = trigger.get_untracked() {
+                    use leptos::wasm_bindgen::JsCast;
+                    if let Some(el) = e
+                        .target()
+                        .and_then(|el| el.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+                    {
                         let r = el.get_bounding_client_rect();
-                        point.set((r.left() as i32, r.bottom() as i32));
+                        return_to.set_value(Some(el));
+                        point.set((
+                            (r.left() + r.width() / 2.) as i32,
+                            (r.top() + r.height() / 2.) as i32,
+                        ));
                     }
                     open.set(true);
                 }
             })
             .child((self.trigger)());
-        (target, content)
+        // RAC's modal popover intercepts outside presses (and pointer hover)
+        // rather than activating controls behind the open context menu.
+        let underlay = html::div()
+            .aria_hidden("true")
+            .hidden(move || !open.get())
+            .class("pointer-events-auto fixed inset-0");
+        (
+            target,
+            html::div().class("contents").child(
+                html::div()
+                    .node_ref(layer)
+                    .class("pointer-events-none absolute inset-0 z-50")
+                    .hidden(move || !open.get())
+                    .child((underlay, content)),
+            ),
+        )
     }
 }
 
@@ -332,7 +462,13 @@ impl ContextMenuSubBuilder {
             styles.submenu().classes(),
             styles.submenu_trigger().classes(),
             styles.submenu_panel().classes(),
-            move |open| context_menu_content().open(open).label(label).child(child),
+            move |open| {
+                context_menu_content()
+                    .open(open)
+                    .label(label)
+                    .class(styles.submenu_content().classes())
+                    .child(child)
+            },
         )
     }
 }

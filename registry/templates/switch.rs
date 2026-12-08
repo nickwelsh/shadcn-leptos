@@ -5,8 +5,7 @@ tv! {
     pub switch_style {
         slots: {
             thumb: "{{switch.Switch.span1}}",
-            label: "sr-only",
-            base: "{{switch.Switch.SwitchPrimitive1}} [&>input]:sr-only has-focus-visible:ring-2",
+            base: "{{switch.Switch.SwitchPrimitive1}}",
         },
         variants: {
             size: {
@@ -22,11 +21,13 @@ pub use switch_style::Size as SwitchSize;
 
 pub struct SwitchBuilder {
     size: SwitchSize,
+    read_only: Signal<bool>,
     props: leptos_aria_toggle::SwitchProps,
 }
 pub fn switch() -> SwitchBuilder {
     SwitchBuilder {
         size: SwitchSize::Default,
+        read_only: false.into(),
         props: leptos_aria_toggle::SwitchProps::builder()
             .children(Children::to_children(|| ()))
             .build(),
@@ -49,6 +50,10 @@ impl SwitchBuilder {
         self.props.is_disabled = value.into();
         self
     }
+    pub fn read_only(mut self, value: impl Into<Signal<bool>>) -> Self {
+        self.read_only = value.into();
+        self
+    }
     pub fn on_change(mut self, value: impl Fn(bool) + Send + Sync + 'static) -> Self {
         self.props.on_change = Some(Box::new(value));
         self
@@ -61,31 +66,50 @@ impl SwitchBuilder {
         self.children(move || child)
     }
     pub fn children<V: IntoView + 'static>(
-        mut self,
+        self,
         children: impl FnOnce() -> V + Send + 'static,
     ) -> impl IntoView {
-        let styles = switch_style();
+        let state = leptos_aria_toggle::use_toggle_state(leptos_aria_toggle::UseToggleStateProps {
+            default_selected: Some(self.props.default_checked.get_untracked()),
+            is_selected: self.props.is_checked,
+            on_change: self.props.on_change,
+            ..Default::default()
+        });
+        let checked = state.selected_signal();
+        let disabled = self.props.is_disabled;
+        let read_only = self.read_only;
         let class = self.props.class;
-        self.props.class = Signal::derive(move || styles.base().class(class.get()).classes());
-        self.props.children = Children::to_children(move || {
-            let child = children();
-            (
+        html::label()
+            .attr("data-slot", "switch")
+            .attr("data-size", self.size.as_str())
+            .attr("data-selected", move || checked.get().then_some("true"))
+            .attr("data-disabled", move || disabled.get().then_some("true"))
+            .attr("data-readonly", move || read_only.get().then_some("true"))
+            .class(move || switch_style().base().class(class.get()).classes())
+            .child((
+                html::input()
+                    .r#type("checkbox")
+                    .role("switch")
+                    .class("sr-only")
+                    .checked(move || checked.get())
+                    .prop("checked", move || checked.get())
+                    .disabled(move || disabled.get())
+                    .attr("aria-readonly", move || read_only.get().then_some("true"))
+                    .on(leptos::ev::click, move |e| {
+                        if read_only.get_untracked() {
+                            e.prevent_default();
+                        }
+                    })
+                    .on(leptos::ev::change, move |e| {
+                        let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
+                        state.set_selected(input.checked());
+                        input.set_checked(checked.get_untracked());
+                    }),
                 html::span()
                     .attr("data-slot", "switch-thumb")
+                    .attr("data-selected", move || checked.get().then_some("true"))
                     .class(switch_style().thumb().classes()),
-                html::span()
-                    .class(switch_style().label().classes())
-                    .child(child),
-            )
-        });
-        leptos_aria_toggle::Switch(self.props)
-            .add_any_attr(leptos::attr::custom::custom_attribute(
-                "data-slot",
-                "switch",
-            ))
-            .add_any_attr(leptos::attr::custom::custom_attribute(
-                "data-size",
-                self.size.as_str(),
+                children(),
             ))
     }
 }

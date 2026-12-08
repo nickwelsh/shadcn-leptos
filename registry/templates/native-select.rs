@@ -1,5 +1,5 @@
 use super::icons::NATIVE_SELECT_TRIGGER;
-use super::icons::icon;
+use super::icons::icon_with_slot;
 use leptos::{html, prelude::*};
 use tailwind_variants::tv;
 
@@ -95,9 +95,10 @@ impl NativeSelectBuilder {
             .attr("data-size", self.size.as_str())
             .child((
                 self.element().child(child),
-                icon(
+                icon_with_slot(
                     NATIVE_SELECT_TRIGGER,
                     native_select_style().icon().classes(),
+                    "native-select-icon",
                 ),
             ))
     }

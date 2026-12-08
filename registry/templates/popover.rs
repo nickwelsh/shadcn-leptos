@@ -4,12 +4,12 @@ use tailwind_variants::tv;
 tv! {
     pub popover_style {
         slots: {
-            base: "{{popover.Popover.PopoverPrimitive1}} absolute start-0 data-[placement=bottom]:top-full data-[placement=top]:bottom-full my-1",
+            base: "{{popover.Popover.PopoverPrimitive1}} fixed [position-anchor:--popover-trigger] [position-try-fallbacks:flip-block] data-[placement=bottom]:[position-area:bottom_span-all] data-[placement=top]:[position-area:top_span-all] [justify-self:anchor-center] my-1",
             trigger: "{{popover.PopoverTrigger.DialogTrigger1}} {{button.base}} {{button.variant.outline}} {{button.size.default}}",
             header: "{{popover.PopoverHeader.div1}}",
             title: "{{popover.PopoverTitle.Heading1}}",
             description: "{{popover.PopoverDescription.div1}}",
-            group: "relative inline-block",
+            group: "contents [anchor-scope:--popover-trigger]",
         },
     }
 }
@@ -20,14 +20,14 @@ pub fn popover_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attri
         .class(popover_style().header().classes())
 }
 
-pub fn popover_title() -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
-    html::h2()
+pub fn popover_title() -> html::HtmlElement<html::H3, impl leptos::attr::Attribute, ()> {
+    html::h3()
         .attr("data-slot", "popover-title")
         .class(popover_style().title().classes())
 }
 
-pub fn popover_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
-    html::p()
+pub fn popover_description() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    html::div()
         .attr("data-slot", "popover-description")
         .class(popover_style().description().classes())
 }
@@ -78,7 +78,10 @@ impl PopoverBuilder {
             .node_ref(anchor)
             .attr("type", "button")
             .attr("aria-haspopup", "dialog")
-            .attr("data-slot", "popover-trigger")
+            .attr("data-slot", "button")
+            .attr("data-variant", "outline")
+            .attr("data-size", "default")
+            .style("anchor-name: --popover-trigger")
             .attr("aria-expanded", move || open.get().to_string())
             .class(popover_style().trigger().classes())
             .on(leptos::ev::click, move |_| open.update(|v| *v = !*v))

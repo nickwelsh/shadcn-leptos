@@ -24,15 +24,20 @@ time {
 
 echo 'Preparing the matching wasm-bindgen CLI'
 time {
-  version=$(python3 -c 'import sys, tomllib; print(next(p["version"] for p in tomllib.load(open(sys.argv[1], "rb"))["package"] if p["name"] == "wasm-bindgen"))' "$tmp/app/Cargo.lock")
+  version=$(awk '/^name = "wasm-bindgen"$/ {getline; print $3; exit}' "$tmp/app/Cargo.lock" | tr -d '"')
   if [[ $(wasm-bindgen --version 2>/dev/null || true) != "wasm-bindgen $version" ]]; then
-    asset="wasm-bindgen-$version-$(uname -m)-unknown-linux-musl"
+    case $(uname -s) in
+      Darwin) target=$(rustc --print host-tuple) ;;
+      Linux) target="$(uname -m)-unknown-linux-musl" ;;
+      *) echo 'Unsupported wasm-bindgen CLI platform' >&2; exit 1 ;;
+    esac
+    asset="wasm-bindgen-$version-$target"
     url="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version/$asset.tar.gz"
     (
       cd "$tmp"
       curl --compressed -fsSLo "$asset.tar.gz" "$url"
       hash=$(curl --compressed -fsSL "$url.sha256sum")
-      printf '%s  %s\n' "${hash%% *}" "$asset.tar.gz" | sha256sum -c -
+      printf '%s  %s\n' "${hash%% *}" "$asset.tar.gz" | shasum -a 256 -c -
       tar -xzf "$asset.tar.gz" "$asset/wasm-bindgen"
       install "$asset/wasm-bindgen" "${CARGO_HOME:-$HOME/.cargo}/bin/wasm-bindgen"
     )
@@ -42,15 +47,22 @@ time {
 echo 'Preparing the TypeScript parser for registry imports'
 time npm install --prefix tools --no-save --prefer-offline --no-package-lock --no-audit --no-fund typescript@5.9.3
 
-echo 'Preparing Tailwind, Playwright and headless Chromium'
+browser=${PARITY_BROWSER:-chromium}
+echo "Preparing Tailwind and $browser"
 time {
   cd tests
-  npm install --prefer-offline --no-package-lock --no-audit --no-fund
-  ./node_modules/.bin/playwright install --only-shell chromium
-  # The orb normally has Chromium's shared libraries. Only run apt if needed.
-  launch='require("playwright").chromium.launch().then(browser => browser.close())'
-  if ! node -e "$launch"; then
-    ./node_modules/.bin/playwright install-deps chromium
-    node -e "$launch"
+  npm ci --prefer-offline --no-audit --no-fund
+  case $browser in
+    safari) /usr/bin/safaridriver --version ;;
+    chromium) ./node_modules/.bin/playwright install --only-shell chromium ;;
+    firefox|webkit) ./node_modules/.bin/playwright install "$browser" ;;
+    *) echo "Unknown PARITY_BROWSER: $browser" >&2; exit 1 ;;
+  esac
+  if [[ $browser != safari ]]; then
+    launch='require("playwright")[process.argv[1]].launch().then(browser => browser.close())'
+    if ! node -e "$launch" "$browser"; then
+      ./node_modules/.bin/playwright install-deps "$browser"
+      node -e "$launch" "$browser"
+    fi
   fi
 }

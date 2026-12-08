@@ -28,6 +28,7 @@ pub fn breadcrumb() -> html::HtmlElement<html::Nav, impl leptos::attr::Attribute
 pub fn breadcrumb_list() -> html::HtmlElement<html::Ol, impl leptos::attr::Attribute, ()> {
     html::ol()
         .attr("data-slot", "breadcrumb-list")
+        .attr("aria-label", "Breadcrumbs")
         .class(breadcrumb_style().list().classes())
 }
 
@@ -61,7 +62,8 @@ pub fn breadcrumb_ellipsis() -> html::HtmlElement<html::Span, impl leptos::attr:
 }
 
 pub fn breadcrumb_separator() -> impl IntoView {
-    html::li()
+    html::span()
+        .attr("data-slot", "breadcrumb-separator")
         .attr("aria-hidden", "true")
         .attr("role", "presentation")
         .class(breadcrumb_style().separator().classes())
@@ -69,5 +71,8 @@ pub fn breadcrumb_separator() -> impl IntoView {
 }
 
 pub fn breadcrumb_more() -> impl IntoView {
-    breadcrumb_ellipsis().child(icon(BREADCRUMB_MORE, String::new()))
+    breadcrumb_ellipsis().child((
+        icon(BREADCRUMB_MORE, String::new()),
+        html::span().class("sr-only").child("More"),
+    ))
 }

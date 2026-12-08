@@ -64,7 +64,7 @@ pub fn examples() -> impl IntoView {
             .child(move || notified.get()),
     );
     let collections = (
-        carousel::carousel("Slides").slides(["First slide", "Second slide"]),
+        html::div().class("px-12").child(carousel::carousel("Slides").slides(["First slide", "Second slide"])),
         resizable::resizable("Pane width").panels("Preview pane", "Editor pane"),
         chart::chart("Orders").data([
             chart::ChartPoint::new("Monday", 6.),

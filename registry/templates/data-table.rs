@@ -4,16 +4,16 @@ use tailwind_variants::tv;
 tv! {
     pub data_table_style {
         slots: {
-            base: "grid gap-3",
-            controls: "flex items-center justify-end gap-2",
-            sort: "inline-flex items-center gap-1 font-medium",
+            base: "w-full",
+            controls: "flex items-center justify-end space-x-2 py-4",
+            sort: "[text-transform:inherit]",
         },
     }
 }
 
 use super::{
     button::{ButtonSize, ButtonVariant, button},
-    input::input,
+    input::{input, input_style},
     table::*,
 };
 pub struct DataTableBuilder {
@@ -92,76 +92,90 @@ impl DataTableBuilder {
                     )
             })
             .collect_view();
-        let body = table_body().child(move || {
-            filtered.with(|all| {
-                data.with_value(|rows| {
-                    if all.is_empty() {
-                        return vec![
-                            table_row()
-                                .child(
-                                    table_cell()
-                                        .attr("colspan", cols.max(1).to_string())
-                                        .child("No results."),
-                                )
-                                .into_any(),
-                        ];
-                    }
-                    all.iter()
-                        .skip(page.get().saturating_mul(size))
-                        .take(size)
-                        .map(|&i| {
-                            table_row()
-                                .child(
-                                    (0..cols)
-                                        .map(|col| {
-                                            table_cell().child(
-                                                rows[i].get(col).cloned().unwrap_or_default(),
-                                            )
-                                        })
-                                        .collect_view(),
-                                )
-                                .into_any()
-                        })
-                        .collect::<Vec<_>>()
-                })
+        let body = table_body()
+            .attr("data-empty", move || {
+                filtered.with(|r| r.is_empty().then_some("true"))
             })
-        });
+            .child(move || {
+                filtered.with(|all| {
+                    data.with_value(|rows| {
+                        if all.is_empty() {
+                            return vec![
+                                html::tr()
+                                    .child(
+                                        html::td()
+                                            .attr("colspan", cols.max(1).to_string())
+                                            .child("No results."),
+                                    )
+                                    .into_any(),
+                            ];
+                        }
+                        all.iter()
+                            .skip(page.get().saturating_mul(size))
+                            .take(size)
+                            .map(|&i| {
+                                table_row()
+                                    .child(
+                                        (0..cols)
+                                            .map(|col| {
+                                                table_cell().child(
+                                                    rows[i].get(col).cloned().unwrap_or_default(),
+                                                )
+                                            })
+                                            .collect_view(),
+                                    )
+                                    .into_any()
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+            });
         let pages = move || filtered.with(|r| r.len().div_ceil(size).max(1));
         let nav = html::div()
             .class(data_table_style().controls().classes())
             .child((
-                button()
-                    .variant(ButtonVariant::Outline)
-                    .size(ButtonSize::Sm)
-                    .disabled(Signal::derive(move || page.get() == 0))
-                    .on_press(move |_| page.update(|n| *n = n.saturating_sub(1)))
-                    .child("Previous"),
                 html::span()
                     .attr("role", "status")
+                    .class("flex-1 text-sm text-muted-foreground")
                     .child(move || format!("Page {} of {}", page.get() + 1, pages())),
-                button()
-                    .variant(ButtonVariant::Outline)
-                    .size(ButtonSize::Sm)
-                    .disabled(Signal::derive(move || page.get() + 1 >= pages()))
-                    .on_press(move |_| page.update(|n| *n += 1))
-                    .child("Next"),
+                html::div().class("space-x-2").child((
+                    button()
+                        .variant(ButtonVariant::Outline)
+                        .size(ButtonSize::Sm)
+                        .disabled(Signal::derive(move || page.get() == 0))
+                        .on_press(move |_| page.update(|n| *n = n.saturating_sub(1)))
+                        .child("Previous"),
+                    button()
+                        .variant(ButtonVariant::Outline)
+                        .size(ButtonSize::Sm)
+                        .disabled(Signal::derive(move || page.get() + 1 >= pages()))
+                        .on_press(move |_| page.update(|n| *n += 1))
+                        .child("Next"),
+                )),
             ));
         html::div()
             .attr("data-slot", "data-table")
             .class(data_table_style().base().classes())
             .child((
-                input()
-                    .attr("type", "search")
-                    .attr("aria-label", format!("Filter {}", self.label))
-                    .on(leptos::ev::input, move |e| {
-                        query.set(event_target_value(&e));
-                        page.set(0);
-                    }),
-                table_container().child(
-                    table()
-                        .attr("aria-label", self.label)
-                        .child((table_header().child(table_row().child(headers)), body)),
+                html::div().class("flex items-center py-4").child(
+                    input()
+                        .class(input_style().base().class("max-w-sm").classes())
+                        .attr("type", "search")
+                        .attr("aria-label", format!("Filter {}", self.label))
+                        .on(leptos::ev::input, move |e| {
+                            query.set(event_target_value(&e));
+                            page.set(0);
+                        }),
                 ),
+                html::div()
+                    .class("overflow-hidden rounded-md border")
+                    .child(
+                        table_container().child(
+                            table()
+                                .attr("aria-label", self.label)
+                                .child((table_header().child(html::tr().child(headers)), body)),
+                        ),
+                    ),
                 nav,
             ))
     }

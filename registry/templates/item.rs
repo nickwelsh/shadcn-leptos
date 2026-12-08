@@ -5,7 +5,7 @@ tv! {
     pub item_style {
         slots: {
             group: "{{item.ItemGroup.div1}}",
-            separator: "{{item.ItemSeparator.Separator1}}",
+            separator: "{{separator.Separator.SeparatorPrimitive1}} {{item.ItemSeparator.Separator1}}",
             base: "{{item.Item.Element1}}",
             media: "{{item.ItemMedia.div1}}",
             content: "{{item.ItemContent.div1}}",
@@ -46,6 +46,7 @@ pub fn item_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute
 pub fn item_separator() -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
     html::hr()
         .attr("data-slot", "item-separator")
+        .attr("role", "separator")
         .class(item_style().separator().classes())
 }
 

@@ -38,7 +38,6 @@ impl AlertBuilder {
         html::div()
             .attr("data-slot", "alert")
             .attr("role", "alert")
-            .attr("data-variant", self.variant.as_str())
             .class(alert_style().variant(self.variant).base().classes())
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {

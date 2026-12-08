@@ -42,8 +42,6 @@ def primitive_classes(key, classes):
         state = "aria-selected:" if family == "tabs" else "aria-pressed:"
         for flag in ("data-selected:", "data-active:", "data-[state=on]:", "data-pressed:"):
             classes = classes.replace(flag, state)
-    elif family == "slider":
-        classes = classes.replace("data-horizontal:", "")
     return classes
 
 

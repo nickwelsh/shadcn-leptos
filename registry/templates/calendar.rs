@@ -9,9 +9,12 @@ tv! {
     pub calendar_style {
         slots: {
             base: "{{calendar.Calendar.AriaCalendar1}}",
-            header: "{{calendar.CalendarInner.div3}} gap-2",
+            inner: "relative flex flex-col gap-4 md:flex-row",
+            navigation: "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1",
+            month: "flex w-full flex-col gap-4",
+            header: "{{calendar.CalendarInner.div3}}",
             label: "{{calendar.CalendarInner.CalendarHeading1}}",
-            nav: "{{calendar.CalendarInner.Button1}} {{button.base}} {{button.variant.ghost}} {{button.size.icon-sm}}",
+            nav: "{{button.base}} {{button.variant.ghost}} {{button.size.default}} {{calendar.CalendarInner.Button1}}",
             icon: "{{calendar.CalendarInner.IconPlaceholder1}}",
             grid: "{{calendar.CalendarInner.CalendarGrid1}}",
             weekday: "{{calendar.CalendarInner.CalendarHeaderCell1}}",
@@ -105,11 +108,15 @@ impl CalendarBuilder {
         let today = DateValue::new(now.year(), now.month(), now.day());
         let focused = RwSignal::new(self.initial.unwrap_or(today));
         let selected = RwSignal::new(self.initial);
+        let grid_focused = RwSignal::new(false);
         let month = Memo::new(move |_| CalendarMonth::containing(focused.get()));
         let root = NodeRef::<html::Table>::new();
         let unavailable = move |day| self.unavailable.is_some_and(|test| test.run(day));
         let select = move |day| {
-            if self.disabled.get_untracked() || unavailable(day) {
+            if self.disabled.get_untracked()
+                || unavailable(day)
+                || day.month != month.get_untracked().month
+            {
                 return;
             }
             focused.set(day);
@@ -166,7 +173,11 @@ impl CalendarBuilder {
                         (0..7)
                             .map(|offset| {
                                 let day = start.add(DateDuration::days((week * 7 + offset) as i32));
+                                let outside = day.month != m.month;
                                 let active = move || {
+                                    if self.disabled.get() || unavailable(day) || outside {
+                                        return false;
+                                    }
                                     self.range.map_or_else(
                                         || selected.get() == Some(day),
                                         |range| {
@@ -184,7 +195,8 @@ impl CalendarBuilder {
                                     .attr("aria-label", iso(day))
                                     .attr("aria-current", (day == today).then_some("date"))
                                     .attr("aria-disabled", move || {
-                                        (self.disabled.get() || unavailable(day)).then_some("true")
+                                        (self.disabled.get() || unavailable(day) || outside)
+                                            .then_some("true")
                                     })
                                     .attr(
                                         "data-outside-month",
@@ -200,18 +212,8 @@ impl CalendarBuilder {
                                             "-1"
                                         }
                                     })
-                                    .class(move || {
-                                        calendar_style()
-                                            .week_number(self.show_week_number)
-                                            .today(day == today)
-                                            .range_start(from())
-                                            .range_end(to())
-                                            .unavailable(unavailable(day))
-                                            .disabled(self.disabled.get())
-                                            .outside_month(day.month != m.month)
-                                            .day()
-                                            .classes()
-                                    })
+                                    .on(leptos::ev::focus, move |_| grid_focused.set(true))
+                                    .on(leptos::ev::blur, move |_| grid_focused.set(false))
                                     .on(leptos::ev::click, move |_| select(day))
                                     .on(leptos::ev::keydown, move |e| {
                                         if self.disabled.get_untracked() {
@@ -260,20 +262,47 @@ impl CalendarBuilder {
                                     })
                                     .child(
                                         html::div()
-                                            .attr("data-selected-single", move || {
-                                                (self.range.is_none() && active()).to_string()
+                                            .attr("data-selected", move || {
+                                                active().then_some("true")
                                             })
-                                            .attr("data-range-start", move || from().to_string())
-                                            .attr("data-range-end", move || to().to_string())
-                                            .attr("data-range-middle", move || {
-                                                (self.range.is_some()
-                                                    && active()
-                                                    && !from()
-                                                    && !to())
-                                                .to_string()
+                                            .attr("data-focused", move || {
+                                                (grid_focused.get() && focused.get() == day)
+                                                    .then_some("true")
                                             })
-                                            .class(calendar_style().content().classes())
-                                            .child(day.day.to_string()),
+                                            .class(move || {
+                                                calendar_style()
+                                                    .week_number(self.show_week_number)
+                                                    .today(day == today)
+                                                    .range_start(from())
+                                                    .range_end(to())
+                                                    .unavailable(unavailable(day))
+                                                    .disabled(self.disabled.get() || outside)
+                                                    .outside_month(outside)
+                                                    .day()
+                                                    .classes()
+                                            })
+                                            .child(
+                                                html::div()
+                                                    .attr("data-selected-single", move || {
+                                                        (self.range.is_none() && active())
+                                                            .to_string()
+                                                    })
+                                                    .attr("data-range-start", move || {
+                                                        from().to_string()
+                                                    })
+                                                    .attr("data-range-end", move || {
+                                                        to().to_string()
+                                                    })
+                                                    .attr("data-range-middle", move || {
+                                                        (self.range.is_some()
+                                                            && active()
+                                                            && !from()
+                                                            && !to())
+                                                        .to_string()
+                                                    })
+                                                    .class(calendar_style().content().classes())
+                                                    .child(day.day.to_string()),
+                                            ),
                                     )
                             })
                             .collect_view(),
@@ -283,15 +312,13 @@ impl CalendarBuilder {
         };
         let header = html::div()
             .class(calendar_style().header().classes())
-            .child((
-                nav(true),
-                html::span()
+            .child(
+                html::h2()
                     .attr("aria-live", "polite")
                     .class(calendar_style().label().classes())
                     .child(month_name),
-                nav(false),
-            ));
-        let weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(|day| {
+            );
+        let weekdays = ["S", "M", "T", "W", "T", "F", "S"].map(|day| {
             html::th()
                 .attr("scope", "col")
                 .class(calendar_style().weekday().classes())
@@ -300,28 +327,40 @@ impl CalendarBuilder {
         html::div()
             .attr("data-slot", "calendar")
             .class(calendar_style().base().classes())
-            .child((
-                header,
-                html::table()
-                    .node_ref(root)
-                    .attr("role", "grid")
-                    .attr("aria-label", month_name)
-                    .class(calendar_style().grid().classes())
+            .child(
+                html::div()
+                    .class(calendar_style().inner().classes())
                     .child((
-                        html::thead().child(
-                            html::tr()
-                                .child(self.show_week_number.then(|| {
-                                    html::th()
-                                        .attr("scope", "col")
-                                        .attr("aria-label", "Week number")
-                                        .class(calendar_style().weekday().classes())
-                                        .child("#")
-                                }))
-                                .child(weekdays),
-                        ),
-                        html::tbody().child(days),
+                        html::header()
+                            .class(calendar_style().navigation().classes())
+                            .child((nav(true), nav(false))),
+                        html::div()
+                            .class(calendar_style().month().classes())
+                            .child((
+                                header,
+                                html::table()
+                                    .node_ref(root)
+                                    .attr("role", "grid")
+                                    .attr("cellpadding", "0")
+                                    .attr("aria-label", month_name)
+                                    .class(calendar_style().grid().classes())
+                                    .child((
+                                        html::thead().child(
+                                            html::tr()
+                                                .child(self.show_week_number.then(|| {
+                                                    html::th()
+                                                        .attr("scope", "col")
+                                                        .attr("aria-label", "Week number")
+                                                        .class(calendar_style().weekday().classes())
+                                                        .child("#")
+                                                }))
+                                                .child(weekdays),
+                                        ),
+                                        html::tbody().child(days),
+                                    )),
+                            )),
                     )),
-            ))
+            )
     }
 }
 pub fn range_calendar(
