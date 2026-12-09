@@ -4,8 +4,9 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repo"
 export PARITY_BROWSER=${PARITY_BROWSER:-chromium}
 case $PARITY_BROWSER in
-  chromium|firefox|webkit) ;;
-  safari) command -v safaridriver >/dev/null || { echo 'Native Safari requires macOS and safaridriver' >&2; exit 1; } ;;
+  desktop) browsers=(chromium firefox webkit) ;;
+  chromium|firefox|webkit) browsers=("$PARITY_BROWSER") ;;
+  safari) browsers=(safari); command -v safaridriver >/dev/null || { echo 'Native Safari requires macOS and safaridriver' >&2; exit 1; } ;;
   *) echo "Unknown PARITY_BROWSER: $PARITY_BROWSER" >&2; exit 1 ;;
 esac
 rev=c1ead5c92572ce6e95dc7bb3221feaf2b3aa59a7
@@ -47,6 +48,11 @@ for style do
   # Demangled names for 500+ Leptos views can add hundreds of MB of debug
   # metadata to an otherwise small module and exhaust the browser's memory.
   wasm-bindgen --target web --remove-name-section --out-dir "$app/web" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/debug/milestone_example.wasm"
-  node tests/parity/compare.cjs "$app" "$upstream" "$style" "$cache/results/$PARITY_BROWSER/$style" || failed=1
+  pids=()
+  for browser in "${browsers[@]}"; do
+    PARITY_BROWSER="$browser" node tests/parity/compare.cjs "$app" "$upstream" "$style" "$cache/results/$browser/$style" &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 done
 exit "$failed"

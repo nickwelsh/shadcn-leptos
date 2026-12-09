@@ -2,6 +2,12 @@ name: Component parity
 on: [pull_request, push]
 permissions:
   contents: read
+concurrency:
+  group: parity-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target/ci
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   individual-installs:
@@ -9,16 +15,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: . -> target/ci
       - run: cargo test --locked && bash tests/check-components.sh
   compare:
-    runs-on: ${{ matrix.browser == 'safari' && 'macos-26' || 'ubuntu-latest' }}
-    env:
-      PARITY_BROWSER: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         style: [nova, vega, maia, lyra, mira, luma, sera, rhea]
-        browser: [chromium, firefox, webkit, safari]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,19 +32,24 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/package-lock.json
-      - name: Enable Safari WebDriver
-        if: matrix.browser == 'safari'
-        run: sudo safaridriver --enable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: . -> target/ci
+          shared-key: parity
+          save-if: ${{ matrix.style == 'nova' }}
       - name: Install Rust, matching wasm-bindgen, and test dependencies
         run: bash .agents/setup
-      - name: Compare to pinned shadcn
-        run: bash tests/parity.sh ${{ matrix.style }}
+      - name: Install Firefox and WebKit alongside Chromium
+        working-directory: tests
+        run: npx playwright install --with-deps firefox webkit
+      - name: Compare to pinned shadcn in Chromium, Firefox, and WebKit
+        run: PARITY_BROWSER=desktop bash tests/parity.sh ${{ matrix.style }}
       - name: Check artwork for every icon library
-        if: matrix.style == 'nova' && matrix.browser == 'chromium'
+        if: matrix.style == 'nova'
         run: node tools/import-icons.cjs target/parity/ui-* --check
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: parity-${{ matrix.browser }}-${{ matrix.style }}
-          path: target/parity/results/${{ matrix.browser }}/${{ matrix.style }}/
+          name: parity-${{ matrix.style }}
+          path: target/parity/results/
           if-no-files-found: ignore

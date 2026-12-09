@@ -126,7 +126,15 @@ PARITY_BROWSER=firefox bash tests/parity.sh mira
 
 Set `PARITY_BROWSER=webkit` for Playwright WebKit or `PARITY_BROWSER=safari` for **desktop Safari on macOS**. For Safari, enable Remote Automation (`sudo safaridriver --enable`) first. The three Playwright browsers exercise the shared keyboard, pointer and open-state checks; only Chromium can inject the trusted multi-step touch swipe. Native Safari uses Apple's WebDriver to compare every fixture and separately exercise dialog dismissal/focus return and tab selection/form submission. WebKit results are not Safari results. Set `PARITY_FAMILIES=tabs,toggle-group` to narrow a local run.
 
-The reference builds shadcn’s TSX with its own style transformer, initialized global stylesheet, and neutral color tokens. The Leptos page uses its installed stylesheet, server-rendered HTML, and real WASM hydration. Paired fixtures in [`tests/parity`](tests/parity) specify the same content for both APIs. A difference of even one pixel fails the comparison. Failures write `expected.png` (shadcn) and `actual.png` (Leptos) under `target/parity/results/<browser>/<style>/<mode>/<family>/<case>/`. Fix the differing state rather than updating a baseline. GitHub Actions runs each browser/style pair separately and retains failing images.
+CI builds each style once, then runs Chromium, Firefox, and WebKit in parallel against that build. All three must pass. Native Safari and mobile browsers are outside CI. To reproduce one style locally:
+
+```sh
+bash .agents/setup
+(cd tests && npx playwright install --with-deps firefox webkit)
+PARITY_BROWSER=desktop bash tests/parity.sh nova
+```
+
+The reference builds shadcn’s TSX with its own style transformer, initialized global stylesheet, and neutral color tokens. The Leptos page uses its installed stylesheet, server-rendered HTML, and real WASM hydration. Paired fixtures in [`tests/parity`](tests/parity) specify the same content for both APIs. A difference of even one pixel fails the comparison. Failures write `expected.png` (shadcn) and `actual.png` (Leptos) under `target/parity/results/<browser>/<style>/<mode>/<family>/<case>/`. Fix the differing state rather than updating a baseline. GitHub Actions retains the failing images for each style.
 
 These checks cover the named cases, not every possible composition, browser, font, or animation. The harness checks the installed light and dark color tokens against shadcn’s neutral palette before rendering. Both pages use the same font. CI also compares the SVG artwork for all component icon roles against all five upstream libraries. Set `PARITY_ICONS=tabler` (or `hugeicons`, `phosphor`, `remixicon`) to run browser comparisons with another icon library. The data table and date picker compare compositions of upstream parts; they have no standalone upstream registry file.
 
