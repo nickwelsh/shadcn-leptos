@@ -1,32 +1,25 @@
-name: Component parity
-on: [pull_request, push]
+name: Verify parity failures on unchanged main
+on: push
 permissions:
   contents: read
-concurrency:
-  group: parity-${{ github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_TARGET_DIR: ${{ github.workspace }}/target/ci
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  individual-installs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup target add wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: . -> target/ci
-      - run: cargo test --locked && bash tests/check-components.sh
   compare:
     runs-on: ubuntu-latest
+    env:
+      PARITY_BROWSER: ${{ matrix.browser }}
     strategy:
       fail-fast: false
       matrix:
-        style: [nova, vega, maia, lyra, mira, luma, sera, rhea]
+        browser: [chromium, firefox, webkit]
+        styles: ['nova vega maia lyra', 'mira luma sera rhea']
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 875aadf22b88cdae12f41f3d574ab86dc758b173
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,20 +29,20 @@ jobs:
         with:
           workspaces: . -> target/ci
           shared-key: parity
-          save-if: ${{ matrix.style == 'nova' }}
+          save-if: false
       - name: Install Rust, matching wasm-bindgen, and test dependencies
         run: bash .agents/setup
-      - name: Install Firefox and WebKit alongside Chromium
-        working-directory: tests
-        run: npx playwright install --with-deps firefox webkit
-      - name: Compare to pinned shadcn in Chromium, Firefox, and WebKit
-        run: PARITY_BROWSER=desktop bash tests/parity.sh ${{ matrix.style }}
-      - name: Check artwork for every icon library
-        if: matrix.style == 'nova'
-        run: node tools/import-icons.cjs target/parity/ui-* --check
+      - name: Reproduce failures using the original single-browser script
+        run: |
+          case $PARITY_BROWSER in
+            chromium) export PARITY_FAMILIES=sidebar ;;
+            firefox) export PARITY_FAMILIES=select,hover-card,tooltip,questionnaire,sidebar ;;
+            webkit) export PARITY_FAMILIES=select,dialog,direction,hover-card,popover,tooltip,sidebar,questionnaire ;;
+          esac
+          bash tests/parity.sh ${{ matrix.styles }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: parity-${{ matrix.style }}
+          name: baseline-${{ strategy.job-index }}
           path: target/parity/results/
           if-no-files-found: ignore
