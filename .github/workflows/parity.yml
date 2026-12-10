@@ -21,6 +21,8 @@ jobs:
       - run: cargo test --locked && bash tests/check-components.sh
   compare:
     runs-on: ubuntu-latest
+    env:
+      PARITY_IMAGE: mcr.microsoft.com/playwright:v1.65.2-resolute
     strategy:
       fail-fast: false
       matrix:
@@ -39,9 +41,6 @@ jobs:
           save-if: ${{ matrix.style == 'nova' }}
       - name: Install Rust, matching wasm-bindgen, and test dependencies
         run: bash .agents/setup
-      - name: Install Firefox and WebKit alongside Chromium
-        working-directory: tests
-        run: npx playwright install --with-deps firefox webkit
       - name: Compare to pinned shadcn in Chromium, Firefox, and WebKit
         run: PARITY_BROWSER=desktop bash tests/parity.sh ${{ matrix.style }}
       - name: Check artwork for every icon library

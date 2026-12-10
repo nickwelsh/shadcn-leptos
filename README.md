@@ -126,7 +126,7 @@ PARITY_BROWSER=firefox bash tests/parity.sh mira
 
 Set `PARITY_BROWSER=webkit` for Playwright WebKit or `PARITY_BROWSER=safari` for **desktop Safari on macOS**. For Safari, enable Remote Automation (`sudo safaridriver --enable`) first. The three Playwright browsers exercise the shared keyboard, pointer and open-state checks; only Chromium can inject the trusted multi-step touch swipe. Native Safari uses Apple's WebDriver to compare every fixture and separately exercise dialog dismissal/focus return and tab selection/form submission. WebKit results are not Safari results. Set `PARITY_FAMILIES=tabs,toggle-group` to narrow a local run.
 
-CI builds each style once, then runs Chromium, Firefox, and WebKit in parallel against that build. All three must pass. Native Safari and mobile browsers are outside CI. To reproduce one style locally:
+CI builds each style once on the GitHub runner, then runs Chromium, Firefox, and WebKit in parallel in the matching Playwright image. The image includes the browsers, fonts, and system libraries; jobs do not install them through apt. All three browsers must pass. Native Safari and mobile browsers are outside CI. To reproduce one style locally:
 
 ```sh
 bash .agents/setup

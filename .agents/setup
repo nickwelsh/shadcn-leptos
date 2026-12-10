@@ -52,6 +52,10 @@ echo "Preparing Tailwind and $browser"
 time {
   cd tests
   npm ci --prefer-offline --no-audit --no-fund
+  if [[ -n ${PARITY_IMAGE:-} ]]; then
+    docker pull "$PARITY_IMAGE"
+    exit 0
+  fi
   case $browser in
     safari) /usr/bin/safaridriver --version ;;
     chromium) ./node_modules/.bin/playwright install --only-shell chromium ;;

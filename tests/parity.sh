@@ -50,7 +50,14 @@ for style do
   wasm-bindgen --target web --remove-name-section --out-dir "$app/web" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/debug/milestone_example.wasm"
   pids=()
   for browser in "${browsers[@]}"; do
-    PARITY_BROWSER="$browser" node tests/parity/compare.cjs "$app" "$upstream" "$style" "$cache/results/$browser/$style" &
+    output="$cache/results/$browser/$style"
+    runner=()
+    if [[ -n ${PARITY_IMAGE:-} ]]; then
+      mkdir -p "$output"
+      runner=(docker run --rm --init --shm-size=1g -e PARITY_BROWSER -w "$repo"
+        -v "$repo:$repo:ro" -v "$app:$app:ro" -v "$output:$output" "$PARITY_IMAGE")
+    fi
+    PARITY_BROWSER="$browser" "${runner[@]}" node tests/parity/compare.cjs "$app" "$upstream" "$style" "$output" &
     pids+=("$!")
   done
   for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
