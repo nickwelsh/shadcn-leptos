@@ -439,7 +439,9 @@ impl SidebarBuilder {
                 )),
                 html::div()
                     .node_ref(mobile_host)
-                    .class("flex h-full w-full flex-col"),
+                    // The sheet supplies the surface. Keep the moved child, not
+                    // the desktop sidebar's additional opaque box.
+                    .class("flex h-full w-full flex-col [&>[data-slot=sidebar-inner]]:contents"),
             ))
             .attr("id", move || {
                 state.mobile.get().then(|| state.id.get_value())

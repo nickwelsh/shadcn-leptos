@@ -23,6 +23,8 @@ module.exports = async (page, family, name) => {
       return;
     }
     const gap = cell.locator('[data-slot="sidebar-gap"]');
+    const desktopContent = cell.locator('[data-slot=sidebar-container] [data-slot=sidebar-content]');
+    await desktopContent.waitFor({state:'attached'});
     const expanded = ['default','floating','inset'].includes(name);
     const width = async ()=>(await gap.boundingBox()).width;
     const before = await width();
@@ -47,6 +49,9 @@ module.exports = async (page, family, name) => {
       await trigger.press('Enter'); // the resized desktop must retain this non-default state
       await page.setViewportSize(mobile);
       await gap.waitFor({state:'hidden'});
+      // CSS can hide the gap before the responsive handler switches this
+      // trigger to mobile. Both implementations remove the desktop content.
+      await desktopContent.waitFor({state:'detached'});
       assert.equal(await dialog.count(), 0);
       await trigger.press('Enter');
       await dialog.waitFor();
