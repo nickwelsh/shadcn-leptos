@@ -14,7 +14,8 @@ module.exports = ({add, pascal}) => {
   }
   add('typography','list','typography::list().child((html::li().child("1st level of puns: 5 gold coins"),html::li().child("2nd level of jokes: 10 gold coins"),html::li().child("3rd level of one-liners : 20 gold coins")))','<UI.TypographyList/>');
   for (const dir of ['ltr','rtl']) {
+    // WebKit reports en-Arab as LTR. Use a locale with the requested writing direction.
     add('direction',dir,`direction::direction("${dir}").child("First · ثاني")`,
-      `<UI.DirectionProvider direction="${dir}">{React.createElement(function Label(){return <div dir={UI.useDirection()}>First · ثاني</div>})}</UI.DirectionProvider>`);
+      `<UI.DirectionProvider locale="${dir === 'rtl' ? 'ar' : 'en'}">{React.createElement(function Label(){return <div dir={UI.useDirection()}>First · ثاني</div>})}</UI.DirectionProvider>`);
   }
 };
