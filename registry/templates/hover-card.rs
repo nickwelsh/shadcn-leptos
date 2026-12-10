@@ -8,7 +8,7 @@ use tailwind_variants::tv;
 tv! {
     pub hover_card_style {
         slots: {
-            base: "{{hover-card.HoverCard.PopoverPrimitive1}} absolute top-[round(down,anchor(bottom),1px)] left-[clamp(12px,calc(anchor(left)_+_var(--preview-offset)),calc(100%_-_var(--preview-width)_-_12px))] [position-try-fallbacks:flip-block] my-1",
+            base: "{{hover-card.HoverCard.PopoverPrimitive1}} absolute top-[round(down,anchor(bottom),1px)] left-[clamp(12px,anchor(center)_-_var(--preview-width)/2,100%_-_var(--preview-width)_-_12px)] [position-try-fallbacks:flip-block] my-1",
         },
     }
 }
@@ -38,39 +38,6 @@ impl HoverCardBuilder {
             open.set(false);
         };
         super::preview_portal::preview_portal(root, panel, open, dismiss);
-        Effect::new(move |_| {
-            use leptos::{wasm_bindgen::closure::Closure, web_sys::ResizeObserver};
-            if !open.get() {
-                return;
-            }
-            let Some(trigger) = root.get().and_then(|el| el.first_element_child()) else {
-                return;
-            };
-            let Some(panel) = panel.get() else { return };
-            // React Aria centers the trigger's fractional DOM width over the
-            // panel's untransformed offsetWidth. CSS anchors track movement;
-            // these two lengths only change when the boxes resize.
-            let measure = {
-                let trigger = trigger.clone();
-                let panel = panel.clone();
-                move || {
-                    let width = panel.offset_width();
-                    let offset =
-                        (trigger.get_bounding_client_rect().width() - f64::from(width)) / 2.0;
-                    let style = leptos::web_sys::HtmlElement::style(&panel);
-                    let _ = style.set_property("--preview-offset", &format!("{offset}px"));
-                    let _ = style.set_property("--preview-width", &format!("{width}px"));
-                }
-            };
-            measure();
-            let callback = Closure::wrap(Box::new(measure) as Box<dyn FnMut()>);
-            if let Ok(observer) = ResizeObserver::new(callback.as_ref().unchecked_ref()) {
-                observer.observe(&trigger);
-                observer.observe(&panel);
-                let observer = StoredValue::new_local((observer, callback));
-                on_cleanup(move || observer.with_value(|(o, _)| o.disconnect()));
-            }
-        });
         let schedule = move |show: bool| {
             cancel();
             let token = pending.get_untracked();

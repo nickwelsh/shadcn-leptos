@@ -67,7 +67,12 @@ const SUPPORT: &[Component] = &[
         &[],
         &[]
     ),
-    component!("preview-portal", &[], &[], &[]),
+    component!(
+        "preview-portal",
+        &[package("web-sys", "0.3", &["ResizeObserver", "DomRect"])],
+        &[],
+        &[]
+    ),
 ];
 
 pub fn names() -> impl Iterator<Item = &'static str> {

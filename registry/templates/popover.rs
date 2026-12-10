@@ -4,7 +4,7 @@ use tailwind_variants::tv;
 tv! {
     pub popover_style {
         slots: {
-            base: "{{popover.Popover.PopoverPrimitive1}} fixed [position-anchor:--popover-trigger] [position-try-fallbacks:flip-block] data-[placement=bottom]:[position-area:bottom_span-all] data-[placement=top]:[position-area:top_span-all] [justify-self:anchor-center] my-1",
+            base: "{{popover.Popover.PopoverPrimitive1}} fixed [position-anchor:--popover-trigger] [position-try-fallbacks:flip-block] data-[placement=bottom]:top-[round(down,anchor(bottom),1px)] data-[placement=top]:bottom-[round(down,anchor(top),1px)] left-[anchor(center)] right-[anchor(center)] justify-self-center mx-[12px] my-1",
             trigger: "{{popover.PopoverTrigger.DialogTrigger1}} {{button.base}} {{button.variant.outline}} {{button.size.default}}",
             header: "{{popover.PopoverHeader.div1}}",
             title: "{{popover.PopoverTitle.Heading1}}",
