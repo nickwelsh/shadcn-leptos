@@ -59,6 +59,7 @@ pub struct AlertDialogBuilder {
     label: String,
     size: AlertDialogSize,
     dismissable: bool,
+    portal_target: Option<String>,
 }
 pub fn alert_dialog(open: RwSignal<bool>, label: impl Into<String>) -> AlertDialogBuilder {
     AlertDialogBuilder {
@@ -66,9 +67,14 @@ pub fn alert_dialog(open: RwSignal<bool>, label: impl Into<String>) -> AlertDial
         label: label.into(),
         size: AlertDialogSize::Default,
         dismissable: false,
+        portal_target: None,
     }
 }
 impl AlertDialogBuilder {
+    pub fn portal_target(mut self, selector: impl Into<String>) -> Self {
+        self.portal_target = Some(selector.into());
+        self
+    }
     pub fn size(mut self, size: AlertDialogSize) -> Self {
         self.size = size;
         self
@@ -81,13 +87,15 @@ impl AlertDialogBuilder {
 
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         let open = self.open;
-        super::dialog::modal_surface(
+        super::dialog::modal_surface_with(
             open,
             self.label,
             "alertdialog",
             "alert-dialog-overlay",
             alert_dialog_style().overlay().classes(),
             self.dismissable,
+            self.portal_target,
+            false,
         )
         .child(
             html::div()
@@ -119,4 +127,30 @@ pub fn alert_dialog_action(
         action();
         open.set(false);
     })
+}
+
+/// Base-style action: application code decides whether/when to close.
+pub fn alert_dialog_action_stay_open(action: impl Fn() + 'static) -> super::button::ButtonProps {
+    super::button::button().on_press(move |_| action())
+}
+
+pub fn alert_dialog_overlay(
+    open: RwSignal<bool>,
+    label: impl Into<String>,
+) -> html::HtmlElement<html::Dialog, impl leptos::attr::Attribute, ()> {
+    super::dialog::modal_surface(
+        open,
+        label.into(),
+        "alertdialog",
+        "alert-dialog-overlay",
+        alert_dialog_style().overlay().classes(),
+        false,
+    )
+}
+pub fn alert_dialog_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    html::div()
+        .attr("data-slot", "alert-dialog-content")
+        .attr("data-size", "default")
+        .attr("tabindex", "-1")
+        .class(alert_dialog_style().base().classes())
 }

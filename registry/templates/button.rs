@@ -43,6 +43,23 @@ pub fn button() -> ButtonProps {
 }
 
 impl ButtonProps {
+    /// Render navigation as a native anchor, retaining the button recipe.
+    pub fn href(
+        self,
+        href: impl Into<String>,
+    ) -> leptos::html::HtmlElement<leptos::html::A, impl leptos::attr::Attribute, ()> {
+        let styles = button_style().variant(self.variant).size(self.size);
+        let class = self.class;
+        let disabled = self.disabled;
+        let href = href.into();
+        leptos::html::a()
+            .attr("href", move || (!disabled.get()).then(|| href.clone()))
+            .attr("aria-disabled", move || disabled.get().then_some("true"))
+            .attr("data-slot", "button")
+            .attr("data-variant", self.variant.as_str())
+            .attr("data-size", self.size.as_str())
+            .class(move || styles.base().class(class.get()).classes())
+    }
     pub fn variant(mut self, variant: ButtonVariant) -> Self {
         self.variant = variant;
         self

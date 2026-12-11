@@ -45,9 +45,9 @@ for style do
     PARITY_FAMILY="$family" "$CARGO_TARGET_DIR/debug/render" > "$app/rendered/$family.html"
   done
   cargo build --quiet --locked --manifest-path "$app/Cargo.toml" --target wasm32-unknown-unknown --features hydrate --lib
-  # Demangled names for 500+ Leptos views can add hundreds of MB of debug
-  # metadata to an otherwise small module and exhaust the browser's memory.
-  wasm-bindgen --target web --remove-name-section --out-dir "$app/web" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/debug/milestone_example.wasm"
+  # Demangling hundreds of deeply nested view types can exhaust memory even
+  # when the resulting name section is removed. Neither fixture needs names.
+  wasm-bindgen --target web --no-demangle --remove-name-section --out-dir "$app/web" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/debug/milestone_example.wasm"
   pids=()
   for browser in "${browsers[@]}"; do
     output="$cache/results/$browser/$style"

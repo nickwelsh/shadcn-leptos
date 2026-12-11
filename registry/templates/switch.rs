@@ -22,18 +22,36 @@ pub use switch_style::Size as SwitchSize;
 pub struct SwitchBuilder {
     size: SwitchSize,
     read_only: Signal<bool>,
+    name: Option<String>,
+    value: String,
+    required: Signal<bool>,
     props: leptos_aria_toggle::SwitchProps,
 }
 pub fn switch() -> SwitchBuilder {
     SwitchBuilder {
         size: SwitchSize::Default,
         read_only: false.into(),
+        name: None,
+        value: "on".into(),
+        required: false.into(),
         props: leptos_aria_toggle::SwitchProps::builder()
             .children(Children::to_children(|| ()))
             .build(),
     }
 }
 impl SwitchBuilder {
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+    pub fn value(mut self, value: impl Into<String>) -> Self {
+        self.value = value.into();
+        self
+    }
+    pub fn required(mut self, value: impl Into<Signal<bool>>) -> Self {
+        self.required = value.into();
+        self
+    }
     pub fn size(mut self, size: SwitchSize) -> Self {
         self.size = size;
         self
@@ -79,22 +97,32 @@ impl SwitchBuilder {
         let disabled = self.props.is_disabled;
         let read_only = self.read_only;
         let class = self.props.class;
+        let required = self.required;
+        let validated = RwSignal::new(false);
+        let invalid =
+            move || validated.get() && required.get() && !checked.get() && !disabled.get();
         html::label()
             .attr("data-slot", "switch")
             .attr("data-size", self.size.as_str())
             .attr("data-selected", move || checked.get().then_some("true"))
             .attr("data-disabled", move || disabled.get().then_some("true"))
             .attr("data-readonly", move || read_only.get().then_some("true"))
+            .attr("data-invalid", move || invalid().then_some("true"))
             .class(move || switch_style().base().class(class.get()).classes())
             .child((
                 html::input()
                     .r#type("checkbox")
+                    .name(self.name)
+                    .value(self.value)
+                    .required(move || required.get())
                     .role("switch")
                     .class("sr-only")
                     .checked(move || checked.get())
                     .prop("checked", move || checked.get())
                     .disabled(move || disabled.get())
+                    .attr("aria-invalid", move || invalid().then_some("true"))
                     .attr("aria-readonly", move || read_only.get().then_some("true"))
+                    .on(leptos::ev::invalid, move |_| validated.set(true))
                     .on(leptos::ev::click, move |e| {
                         if read_only.get_untracked() {
                             e.prevent_default();
@@ -104,6 +132,7 @@ impl SwitchBuilder {
                         let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
                         state.set_selected(input.checked());
                         input.set_checked(checked.get_untracked());
+                        validated.set(true);
                     }),
                 html::span()
                     .attr("data-slot", "switch-thumb")

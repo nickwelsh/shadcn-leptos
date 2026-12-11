@@ -16,28 +16,77 @@ tv! {
 pub struct HoverCardBuilder {
     label: String,
     trigger: Children,
+    open: Option<RwSignal<bool>>,
+    open_delay: u64,
+    close_delay: u64,
+    placement: Option<super::preview_portal::PopupPlacement>,
+    portal_target: Option<String>,
+    anchor: Option<String>,
 }
 pub fn hover_card(label: impl Into<String>, trigger: impl IntoView + 'static) -> HoverCardBuilder {
     HoverCardBuilder {
         label: label.into(),
         trigger: Children::to_children(move || trigger),
+        open: None,
+        open_delay: 600,
+        close_delay: 200,
+        placement: None,
+        portal_target: None,
+        anchor: None,
     }
 }
 impl HoverCardBuilder {
+    pub fn anchor(mut self, selector: impl Into<String>) -> Self {
+        self.anchor = Some(selector.into());
+        self.placement.get_or_insert_with(Default::default);
+        self
+    }
+    pub fn open(mut self, open: RwSignal<bool>) -> Self {
+        self.open = Some(open);
+        self
+    }
+    pub fn open_delay(mut self, milliseconds: u64) -> Self {
+        self.open_delay = milliseconds;
+        self
+    }
+    pub fn close_delay(mut self, milliseconds: u64) -> Self {
+        self.close_delay = milliseconds;
+        self
+    }
+    pub fn placement(mut self, placement: super::preview_portal::PopupPlacement) -> Self {
+        self.placement = Some(placement);
+        self
+    }
+    pub fn portal_target(mut self, selector: impl Into<String>) -> Self {
+        self.portal_target = Some(selector.into());
+        self
+    }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         static ID: AtomicUsize = AtomicUsize::new(0);
         let id = format!("preview-{}", ID.fetch_add(1, Ordering::Relaxed));
         let anchor = format!("--{id}");
         let root = NodeRef::<html::Div>::new();
         let panel = NodeRef::<html::Div>::new();
-        let open = RwSignal::new(false);
+        let open = self.open.unwrap_or_else(|| RwSignal::new(false));
         let pending = RwSignal::new(0u64);
         let cancel = move || pending.update(|token| *token += 1);
+        Effect::new(move |_| {
+            let _ = open.get();
+            cancel();
+        });
         let dismiss = move || {
             cancel();
             open.set(false);
         };
-        super::preview_portal::preview_portal(root, panel, open, dismiss);
+        super::preview_portal::preview_portal_with_anchor(
+            root,
+            panel,
+            open,
+            dismiss,
+            self.placement,
+            self.portal_target,
+            self.anchor,
+        );
         let schedule = move |show: bool| {
             cancel();
             let token = pending.get_untracked();
@@ -55,7 +104,11 @@ impl HoverCardBuilder {
                         }
                     }
                 },
-                Duration::from_millis(if show { 600 } else { 200 }),
+                Duration::from_millis(if show {
+                    self.open_delay
+                } else {
+                    self.close_delay
+                }),
             );
         };
         let panel_id = move || open.get().then(|| panel.get().map(|el| el.id())).flatten();

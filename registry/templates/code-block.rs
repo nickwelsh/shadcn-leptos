@@ -103,6 +103,69 @@ pub fn code_block_content() -> html::HtmlElement<html::Pre, impl leptos::attr::A
         .class(code_block_style().content().classes())
 }
 
+/// Configurable content; the original `code_block_content()` remains available
+/// for callers composing an existing preformatted view themselves.
+pub fn code_block_content_options() -> CodeBlockContentBuilder {
+    CodeBlockContentBuilder {
+        wrap: false,
+        line_numbers: false,
+        start_line: 1,
+    }
+}
+
+pub struct CodeBlockContentBuilder {
+    wrap: bool,
+    line_numbers: bool,
+    start_line: i32,
+}
+impl CodeBlockContentBuilder {
+    pub fn wrap(mut self, value: bool) -> Self {
+        self.wrap = value;
+        self
+    }
+    pub fn line_numbers(mut self, value: bool) -> Self {
+        self.line_numbers = value;
+        self
+    }
+    pub fn start_line(mut self, value: i32) -> Self {
+        self.start_line = value;
+        self
+    }
+
+    pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
+        code_block_content()
+            .attr("data-wrap", self.wrap.then_some("true"))
+            .attr("data-numbered", self.line_numbers.then_some("true"))
+            .style(("counter-reset", format!("line {}", i64::from(self.start_line) - 1)))
+            .child(html::code().attr("data-slot", "code-block-code")
+                .class("grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0")
+                .child(child))
+    }
+
+    /// Split numbered strings like upstream: remove exactly one trailing newline
+    /// and retain interior empty lines (including their selectable newline).
+    pub fn text(self, text: impl Into<String>) -> impl IntoView {
+        let text = text.into();
+        let content = if self.line_numbers {
+            text.strip_suffix('\n')
+                .unwrap_or(&text)
+                .split('\n')
+                .map(|line| {
+                    code_block_line().child(if line.is_empty() {
+                        "\n".to_owned()
+                    } else {
+                        line.to_owned()
+                    })
+                })
+                .collect_view()
+                .into_any()
+        } else {
+            text.into_any()
+        };
+        self.child(content)
+    }
+}
+
 pub use code_block_style::LineVariant as CodeBlockLineVariant;
 pub struct CodeBlockLineBuilder {
     variant: CodeBlockLineVariant,
@@ -130,7 +193,12 @@ impl CodeBlockLineBuilder {
             )
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
-        self.element().child(child)
+        self.element().child(
+            html::span()
+                .attr("data-slot", "code-block-line-content")
+                .class("min-w-0")
+                .child(child),
+        )
     }
 }
 

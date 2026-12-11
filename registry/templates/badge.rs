@@ -35,6 +35,16 @@ impl BadgeBuilder {
         self
     }
 
+    /// Apply the recipe to the supplied root, without inserting a wrapper.
+    pub fn on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+        self,
+        root: html::HtmlElement<E, A, ()>,
+    ) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+        root.attr("data-slot", "badge")
+            .attr("data-variant", self.variant.as_str())
+            .class(badge_style().variant(self.variant).base().classes())
+    }
+
     pub fn element(self) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
         html::span()
             .attr("data-slot", "badge")

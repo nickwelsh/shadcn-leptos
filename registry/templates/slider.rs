@@ -18,6 +18,11 @@ pub struct SliderBuilder {
     initial: Option<Vec<f64>>,
     values: Option<Signal<Vec<f64>>>,
     on_values_change: Option<Box<dyn Fn(Vec<f64>) + Send + Sync>>,
+    on_commit: Option<Callback<Vec<f64>>>,
+    names: Vec<String>,
+    name: Option<String>,
+    min_steps_between_thumbs: usize,
+    inverted: bool,
 }
 pub fn slider() -> SliderBuilder {
     SliderBuilder {
@@ -26,9 +31,34 @@ pub fn slider() -> SliderBuilder {
         initial: None,
         values: None,
         on_values_change: None,
+        on_commit: None,
+        names: Vec::new(),
+        name: None,
+        min_steps_between_thumbs: 0,
+        inverted: false,
     }
 }
 impl SliderBuilder {
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+    pub fn names(mut self, names: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.names = names.into_iter().map(Into::into).collect();
+        self
+    }
+    pub fn on_value_commit(mut self, commit: impl Fn(Vec<f64>) + Send + Sync + 'static) -> Self {
+        self.on_commit = Some(Callback::new(commit));
+        self
+    }
+    pub fn min_steps_between_thumbs(mut self, steps: usize) -> Self {
+        self.min_steps_between_thumbs = steps;
+        self
+    }
+    pub fn inverted(mut self, inverted: bool) -> Self {
+        self.inverted = inverted;
+        self
+    }
     pub fn min(mut self, value: f64) -> Self {
         self.props.min = Some(value);
         self
@@ -86,6 +116,15 @@ impl SliderBuilder {
         let max = self.props.max.unwrap_or(100.).max(min);
         let step = self.props.step.filter(|s| *s > 0.).unwrap_or(1.);
         let snap = move |v: f64| (min + ((v - min) / step).round() * step).clamp(min, max);
+        let separation = move |count: usize| {
+            if count > 1 {
+                let capacity = (max - min) / (count - 1) as f64 / step;
+                let capacity = (capacity + f64::EPSILON * capacity.abs().max(1.) * 4.).floor();
+                (self.min_steps_between_thumbs as f64 * step).min(capacity * step)
+            } else {
+                0.
+            }
+        };
         let local = RwSignal::new(
             self.initial
                 .unwrap_or_else(|| vec![self.props.default_value.unwrap_or(min)]),
@@ -100,16 +139,51 @@ impl SliderBuilder {
             };
             v.iter_mut().for_each(|n| *n = snap(*n));
             v.sort_by(f64::total_cmp);
+            let gap = separation(v.len());
+            for i in 1..v.len() {
+                v[i] = v[i].max(v[i - 1] + gap);
+            }
+            if let Some(last) = v.last_mut() {
+                *last = last.min(max);
+            }
+            for i in (0..v.len().saturating_sub(1)).rev() {
+                v[i] = v[i].min(v[i + 1] - gap).max(min);
+            }
             v
         });
         let change = StoredValue::new((self.props.on_change, self.on_values_change));
+        let dirty = RwSignal::new(false);
+        let pending = RwSignal::new(Vec::<f64>::new());
+        let commit = move || {
+            if dirty.get_untracked() {
+                dirty.set(false);
+                if let Some(commit) = self.on_commit {
+                    commit.run(pending.get_untracked());
+                }
+            }
+        };
+        let disabled = self.props.is_disabled;
         let set = move |index: usize, raw: f64| {
+            if disabled.get_untracked() {
+                return;
+            }
             let mut v = values.get_untracked();
-            let low = index.checked_sub(1).map_or(min, |prev| v[prev]);
-            let high = v.get(index + 1).copied().unwrap_or(max);
-            let next = snap(raw).clamp(low, high);
+            let gap = separation(v.len());
+            let low = index
+                .checked_sub(1)
+                .map_or(min, |prev| v[prev] + gap)
+                .clamp(min, max);
+            let high = v
+                .get(index + 1)
+                .map_or(max, |next| next - gap)
+                .clamp(min, max);
+            // Decimal step arithmetic can invert equal bounds by an ulp when
+            // both neighbors are exactly the minimum separation away.
+            let next = snap(raw).clamp(low.min(high), high);
             if v[index] != next {
                 v[index] = next;
+                dirty.set(true);
+                pending.set(v.clone());
                 if self.values.is_none() && self.props.value.is_none() {
                     local.set(v.clone());
                 }
@@ -133,6 +207,7 @@ impl SliderBuilder {
             }
         };
         let vertical = self.vertical;
+        let inverted = self.inverted;
         let orientation = if vertical { "vertical" } else { "horizontal" };
         let disabled = self.props.is_disabled;
         let root = NodeRef::<html::Div>::new();
@@ -141,14 +216,40 @@ impl SliderBuilder {
             let rect = el.get_bounding_client_rect();
             let fraction = if vertical {
                 (rect.bottom() - f64::from(e.client_y())) / rect.height()
-            } else if el.closest("[dir=rtl]").ok().flatten().is_some() {
+            } else if el.matches(":dir(rtl)").unwrap_or(false) {
                 (rect.right() - f64::from(e.client_x())) / rect.width()
             } else {
                 (f64::from(e.client_x()) - rect.left()) / rect.width()
             };
+            let fraction = if inverted { 1. - fraction } else { fraction };
             fraction.is_finite().then_some(min + fraction * (max - min))
         };
         let drag = RwSignal::new(None::<(i32, usize)>);
+        // Track outside the slider without capturing the pointer. Capture
+        // changes which thumb is hovered when a neighbor clamps the value.
+        Effect::new(move |_| {
+            let pointer_move = window_event_listener(leptos::ev::pointermove, move |e| {
+                if let Some((id, i)) = drag.get_untracked()
+                    && id == e.pointer_id()
+                    && let Some(raw) = rpos(&e)
+                {
+                    set(i, raw);
+                }
+            });
+            let finish_drag = move |e: leptos::web_sys::PointerEvent| {
+                if drag.get_untracked().is_some_and(|(id, _)| id == e.pointer_id()) {
+                    drag.set(None);
+                    commit();
+                }
+            };
+            let pointer_up = window_event_listener(leptos::ev::pointerup, finish_drag);
+            let pointer_cancel = window_event_listener(leptos::ev::pointercancel, finish_drag);
+            on_cleanup(move || {
+                pointer_move.remove();
+                pointer_up.remove();
+                pointer_cancel.remove();
+            });
+        });
         let track = html::div()
             .attr("data-slot", "slider-track")
             .attr("data-orientation", orientation)
@@ -162,6 +263,7 @@ impl SliderBuilder {
                         let v = values.get();
                         let start = if v.len() > 1 { percent(v[0]) } else { 0. };
                         let size = v.last().map_or(0., |&n| percent(n) - start);
+                        let start = if inverted { 100. - start - size } else { start };
                         if vertical {
                             format!("bottom:{start}%;height:{size}%;width:100%")
                         } else {
@@ -171,17 +273,21 @@ impl SliderBuilder {
             );
         let label = self.props.label.unwrap_or_default();
         let thumb_label = label.clone();
+        let names = StoredValue::new(self.names);
+        let name = StoredValue::new(self.name);
         let thumbs = view! { <For each=move || 0..values.with(Vec::len) key=|i| *i children=move |i| {
-            let low = move || values.with(|v| i.checked_sub(1).map_or(min, |p| v[p]));
-            let high = move || values.with(|v| v.get(i + 1).copied().unwrap_or(max));
+            let low = move || values.with(|v| i.checked_sub(1).map_or(min, |p| v[p] + separation(v.len())));
+            let high = move || values.with(|v| v.get(i + 1).map_or(max, |next| next - separation(v.len())));
             let value = move || values.with(|v| v[i]);
             let thumb_name = if values.with_untracked(Vec::len) == 1 { thumb_label.clone() } else { format!("{} {}", thumb_label, i + 1) };
             html::div().attr("data-slot", "slider-thumb").class(slider_style().thumb().classes())
                 .style(move || {
                     let p = percent(value());
+                    let p = if inverted { 100. - p } else { p };
                     let pos = if vertical { format!("left:50%;top:{}%", 100. - p) } else { format!("inset-inline-start:{p}%;top:50%") };
                     format!("position:absolute;transform:translate(-50%,-50%);{pos}")
                 }).child(html::input().attr("type", "range").class("sr-only")
+                    .name(names.with_value(|names| names.get(i).cloned()).or_else(|| name.get_value()))
                     .attr("aria-label", thumb_name).attr("aria-orientation", orientation)
                     .attr("min", low).attr("max", high).attr("step", step)
                     .attr("value", value()).prop("value", move || value().to_string())
@@ -190,7 +296,23 @@ impl SliderBuilder {
                         let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
                         set(i, input.value_as_number());
                         input.set_value_as_number(value());
-                    }))
+                    })
+                    .on(leptos::ev::keydown, move |e| {
+                        let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
+                        let rtl = input.matches(":dir(rtl)").unwrap_or(false);
+                        let delta = match e.key().as_str() {
+                            "ArrowRight" => if rtl { -step } else { step },
+                            "ArrowLeft" => if rtl { step } else { -step },
+                            "ArrowUp" => step, "ArrowDown" => -step,
+                            "PageUp" => step * 10., "PageDown" => -step * 10.,
+                            "Home" => { e.prevent_default(); set(i, low()); return; },
+                            "End" => { e.prevent_default(); set(i, high()); return; },
+                            _ => return,
+                        };
+                        e.prevent_default(); set(i, value() + if inverted { -delta } else { delta });
+                    })
+                    .on(leptos::ev::keyup, move |e| { if matches!(e.key().as_str(), "ArrowRight" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "PageUp" | "PageDown" | "Home" | "End") { commit(); } })
+                    .on(leptos::ev::blur, move |_| commit()))
         } /> };
         html::div()
             .node_ref(root)
@@ -207,7 +329,7 @@ impl SliderBuilder {
                     .classes()
             })
             .on(leptos::ev::pointerdown, move |e| {
-                if disabled.get_untracked() || e.button() != 0 {
+                if disabled.get_untracked() || e.button() != 0 || drag.get_untracked().is_some() {
                     return;
                 }
                 let Some(raw) = rpos(&e) else {
@@ -222,7 +344,6 @@ impl SliderBuilder {
                     e.prevent_default();
                     if let Some(el) = root.get_untracked() {
                         use leptos::wasm_bindgen::JsCast;
-                        let _ = el.set_pointer_capture(e.pointer_id());
                         if let Some(input) = el
                             .query_selector_all("input")
                             .ok()
@@ -236,15 +357,6 @@ impl SliderBuilder {
                     set(i, raw);
                 }
             })
-            .on(leptos::ev::pointermove, move |e| {
-                if let Some((id, i)) = drag.get_untracked()
-                    && id == e.pointer_id()
-                    && let Some(raw) = rpos(&e)
-                {
-                    set(i, raw);
-                }
-            })
-            .on(leptos::ev::lostpointercapture, move |_| drag.set(None))
             .child((track, thumbs))
     }
 }

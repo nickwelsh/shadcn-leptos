@@ -64,6 +64,15 @@ pub fn trace_collapsible() -> TraceCollapsibleBuilder {
 }
 
 impl TraceCollapsibleBuilder {
+    pub fn expanded(self, value: impl Into<Signal<bool>>) -> Self {
+        Self(self.0.expanded(value))
+    }
+    pub fn on_expanded_change(self, change: impl Fn(bool) + Send + Sync + 'static) -> Self {
+        Self(self.0.on_expanded_change(change))
+    }
+    pub fn disabled(self, value: impl Into<Signal<bool>>) -> Self {
+        Self(self.0.disabled(value))
+    }
     pub fn open(self, open: bool) -> Self {
         Self(self.0.default_expanded(open))
     }

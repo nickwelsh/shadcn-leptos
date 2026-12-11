@@ -38,6 +38,8 @@ pub struct ToggleGroupBuilder {
     spacing: f64,
     label: Option<String>,
     disabled: Signal<bool>,
+    focus_loop: bool,
+    roving_focus: bool,
     props: leptos_aria_toggle::ToggleGroupProps,
 }
 pub fn toggle_group() -> ToggleGroupBuilder {
@@ -48,12 +50,22 @@ pub fn toggle_group() -> ToggleGroupBuilder {
         spacing: 2.,
         label: None,
         disabled: false.into(),
+        focus_loop: false,
+        roving_focus: true,
         props: leptos_aria_toggle::ToggleGroupProps::builder()
             .children(Children::to_children(|| ()))
             .build(),
     }
 }
 impl ToggleGroupBuilder {
+    pub fn focus_loop(mut self, value: bool) -> Self {
+        self.focus_loop = value;
+        self
+    }
+    pub fn roving_focus(mut self, value: bool) -> Self {
+        self.roving_focus = value;
+        self
+    }
     pub fn variant(mut self, v: ToggleGroupVariant) -> Self {
         self.variant = Some(v);
         self
@@ -143,6 +155,8 @@ impl ToggleGroupBuilder {
                     mode,
                     selected,
                     toggle,
+                    roving_focus: self.roving_focus,
+                    focus: RwSignal::new(None),
                 });
                 let last_focus = StoredValue::new_local(None::<HtmlElement>);
                 html::div()
@@ -167,6 +181,9 @@ impl ToggleGroupBuilder {
                     .aria_disabled(move || self.disabled.get().then_some("true"))
                     .class(move || toggle_group_style().base().class(class.get()).classes())
                     .on(leptos::ev::keydown, move |e| {
+                        if !self.roving_focus {
+                            return;
+                        }
                         let Some(active) =
                             e.target().and_then(|n| n.dyn_into::<HtmlElement>().ok())
                         else {
@@ -190,21 +207,24 @@ impl ToggleGroupBuilder {
                         let vertical = self.orientation == ToggleGroupOrientation::Vertical;
                         let rtl = group.matches(":dir(rtl)").unwrap_or(false);
                         let target = match e.key().as_str() {
-                            "Tab" => {
-                                last_focus.set_value(Some(active));
-                                if e.shift_key() {
-                                    buttons.first()
-                                } else {
-                                    buttons.last()
-                                }
-                            }
-                            "ArrowDown" if vertical => buttons.get(i + 1),
-                            "ArrowUp" if vertical => i.checked_sub(1).and_then(|i| buttons.get(i)),
+                            "Home" => buttons.first(),
+                            "End" => buttons.last(),
+                            "ArrowDown" if vertical => buttons
+                                .get(i + 1)
+                                .or_else(|| self.focus_loop.then(|| &buttons[0])),
+                            "ArrowUp" if vertical => i
+                                .checked_sub(1)
+                                .and_then(|i| buttons.get(i))
+                                .or_else(|| self.focus_loop.then(|| buttons.last()).flatten()),
                             "ArrowRight" | "ArrowLeft" if !vertical => {
                                 if (e.key() == "ArrowRight") != rtl {
-                                    buttons.get(i + 1)
+                                    buttons
+                                        .get(i + 1)
+                                        .or_else(|| self.focus_loop.then(|| &buttons[0]))
                                 } else {
-                                    i.checked_sub(1).and_then(|i| buttons.get(i))
+                                    i.checked_sub(1).and_then(|i| buttons.get(i)).or_else(|| {
+                                        self.focus_loop.then(|| buttons.last()).flatten()
+                                    })
                                 }
                             }
                             _ => return,
@@ -218,6 +238,9 @@ impl ToggleGroupBuilder {
                         }
                     })
                     .on(leptos::ev::focusout, move |e| {
+                        if !self.roving_focus {
+                            return;
+                        }
                         let Some(active) =
                             e.target().and_then(|n| n.dyn_into::<HtmlElement>().ok())
                         else {
@@ -235,6 +258,9 @@ impl ToggleGroupBuilder {
                         }
                     })
                     .on(leptos::ev::focusin, move |e| {
+                        if !self.roving_focus {
+                            return;
+                        }
                         let Some(active) =
                             e.target().and_then(|n| n.dyn_into::<HtmlElement>().ok())
                         else {
@@ -313,6 +339,10 @@ impl ToggleGroupItemBuilder {
             });
             let disabled =
                 Signal::derive(move || group.disabled.get() || self.props.is_disabled.get());
+            let focus_key = StoredValue::new(key.clone());
+            if group.focus.get_untracked().is_none() && !disabled.get_untracked() {
+                group.focus.set(Some(key.clone()));
+            }
             let single = move || group.mode.get() == ToggleGroupMode::Single;
             html::button()
                 .r#type("button")
@@ -326,6 +356,18 @@ impl ToggleGroupItemBuilder {
                 .aria_checked(move || single().then(|| selected.get().to_string()))
                 .aria_pressed(move || (!single()).then(|| selected.get().to_string()))
                 .disabled(move || disabled.get())
+                .tabindex(move || {
+                    if !group.roving_focus
+                        || group.focus.get().as_ref() == Some(&focus_key.get_value())
+                    {
+                        0
+                    } else {
+                        -1
+                    }
+                })
+                .on(leptos::ev::focus, move |_| {
+                    group.focus.set(Some(focus_key.get_value()))
+                })
                 .class(move || {
                     toggle_group_style()
                         .variant(variant)
@@ -353,4 +395,6 @@ struct GroupContext {
     mode: Signal<ToggleGroupMode>,
     selected: Signal<Vec<String>>,
     toggle: Callback<String>,
+    roving_focus: bool,
+    focus: RwSignal<Option<String>>,
 }

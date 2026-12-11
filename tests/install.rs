@@ -67,7 +67,7 @@ fn adding_later_preserves_source_and_icon_customizations() {
     assert_eq!(text(p, button), own);
     assert_eq!(text(p, icons), custom);
     assert_eq!(text(p, "src/components/ui/mod.rs"), mod_rs);
-    assert_eq!(fs::read_dir(p.join("icons/tabler")).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(p.join("icons/tabler")).unwrap().count(), 5);
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn shared_dependencies_and_later_icon_roles_are_installed_once() {
     assert_eq!(icons.matches("const CHECKBOX_CHECK").count(), 1);
     assert!(!icons.contains("CAROUSEL_NEXT"));
     let files = fs::read_dir(p.join("icons/lucide")).unwrap().count();
-    assert_eq!(files, 3);
+    assert_eq!(files, 5);
 }
 
 #[test]

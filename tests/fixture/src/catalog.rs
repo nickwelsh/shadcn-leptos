@@ -150,6 +150,7 @@ pub fn other_families() -> impl IntoView {
         drawer::drawer(open, "Preferences").child(drawer::drawer_title().child("Preferences")),
         sheet::sheet(open, "Filters").child(sheet::sheet_title().child("Filters")),
         context_menu::context_menu("Context actions", "Menu target")
+            .placement(preview_portal::PopupPlacement::default())
             .child(context_menu::context_menu_item("cut").child("Cut")),
         tooltip::tooltip("Help text").child(html::button().child("Help")),
         hover_card::hover_card("Author", html::button().child("Author details")).child("Biography"),

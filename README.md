@@ -67,9 +67,9 @@ pub fn fruit_picker() -> impl IntoView {
 
 The lowercase functions are this library’s builder entry points. Configure the props, then finish Button with `.child(...)` or Select with `.options(...)`. The result can be returned directly or passed to an element’s `.child(...)`. Button accepts a tuple for multiple children, such as `.child((icon, "Save"))`. `Button` and `Select` also work as component tags inside `view!`. [Leptos view builder syntax](https://book.leptos.dev/view/builder.html#using-components-with-the-builder-syntax)
 
-Button exposes the six upstream variants and eight sizes. Select supports default and small triggers, controlled or uncontrolled selection, disabled options, keyboard navigation, label type-ahead, focus restoration, and a named form value. Its `id` stays stable across server rendering and hydration. Give each option a unique value.
+Button exposes the six upstream variants and eight sizes. Use `.href(...)` for a native anchor; omitting it preserves button semantics. Select supports default and small triggers, controlled or uncontrolled selection, disabled options, keyboard navigation, label type-ahead, focus restoration, and named form values. Its `id` stays stable across server rendering and hydration. Give each option a unique value. Use `SelectItem` for grouped or rich entries and `.multiple(true)` for multiple selection.
 
-Build a compound component by nesting views directly. Tabs takes a stable group ID and an accessible label. It scopes tab and panel IDs to that group. Only the selected panel is mounted. Use `.child(...)` for cloneable tab content and `.children(|| ...)` to construct fresh controls or non-cloneable views each time the panel opens.
+Build a compound component by nesting views directly. Tabs takes a stable group ID and an accessible label. It scopes tab and panel IDs to that group. By default, only the selected panel is mounted; `.keep_mounted(true)` preserves hidden panel state. Use `.child(...)` for cloneable tab content and `.children(|| ...)` to construct fresh controls or non-cloneable views each time the panel opens. Controlled builders request changes through callbacks and leave acceptance to the parent signal.
 
 ```rust
 use crate::components::ui::{
@@ -93,11 +93,15 @@ pub fn settings() -> impl IntoView {
 
 Structural parts such as `card_header()`, `input()`, and `table_cell()` return native Leptos element builders. Configurable leaf controls finish with `.render()`, for example `slider().label("Volume").default_value(25.).render()`. Collection builders accept their data with methods such as `carousel("Photos").slides(photos)` or `data_table("People", ["Name", "City"]).rows(rows)`. The integration fixture contains runnable examples for the entire catalog. [Catalog examples](tests/fixture/src/catalog.rs)
 
-The Rust compositions have their own APIs. Chart renders SVG bar, line, area, and pie charts. Data Table supports string filtering, column sorting, and pagination. Toast and Sonner share the Leptos Aria toast queue. Supply a closure to `toaster().children(...)` when calling `use_toast_queue()` inside the notification region.
+The Rust compositions have their own APIs. Chart renders SVG bar, line, area, and pie charts, including configured series and custom legends. Data Table supports string filtering, column sorting, pagination, row selection, column visibility, custom cells, and row actions. Table and Data Table share `TableSelectionMode` and selected-key callbacks; import `table::TableExt` to configure a native table. Rows use `data-row-key`, and sortable headings use `data-column-key` with `data-sortable`.
+
+Toast and Sonner share this registry's injectable notification manager and pausable queue. Supply a closure to `toaster().children(...)` when calling this module's `use_toast_queue()` inside the notification region. The queue retains the public methods of Leptos Aria's queue, but it is a separate Rust type so it can pause expiry and update keyed notices in place. Do not mix it with `leptos_aria_toast::ToastRegionContext`.
+
+Runnable public-API recipes cover [forms, anchors, and table selection](tests/parity/everyday-api.cjs), [controlled state and composition](tests/parity/state-api.cjs), [searchable collections](tests/parity/collection-api.cjs), [dates, OTP, and questionnaires](tests/parity/date-api.cjs), [popup placement and modal layers](tests/parity/overlay-api.cjs), [navigation and notifications](tests/parity/navigation-api.cjs), [data and layout controllers](tests/parity/layout-api.cjs), and [presentation parts](tests/parity/presentation-api.cjs). Each recipe pairs the Rust builder with its pinned upstream counterpart and exercises it through a fresh CLI install.
 
 ## Change an icon
 
-Adding only Button installs no icons. Adding Select creates two constants in `components/ui/icons.rs`, prepares the matching assets in the package's `icons/` directory, and enables Iconify's offline mode. Edit a constant to change that role throughout the component.
+Adding only Button installs no icons. Adding Select creates its trigger, selection, search, and scroll-arrow constants in `components/ui/icons.rs`, prepares the matching assets in the package's `icons/` directory, and enables Iconify's offline mode. Edit a constant to change that role throughout the component.
 
 ```rust
 pub(super) const SELECT_TRIGGER: &str = svg!("tabler:chevron-down");
@@ -125,6 +129,8 @@ PARITY_BROWSER=firefox bash tests/parity.sh mira
 ```
 
 Set `PARITY_BROWSER=webkit` for Playwright WebKit or `PARITY_BROWSER=safari` for **desktop Safari on macOS**. For Safari, enable Remote Automation (`sudo safaridriver --enable`) first. The three Playwright browsers exercise the shared keyboard, pointer and open-state checks; only Chromium can inject the trusted multi-step touch swipe. Native Safari uses Apple's WebDriver to compare every fixture and separately exercise dialog dismissal/focus return and tab selection/form submission. WebKit results are not Safari results. Set `PARITY_FAMILIES=tabs,toggle-group` to narrow a local run.
+
+On Linux, Playwright Firefox 159 and WebKit 27.2 deliver trusted `Shift+F10` and `ContextMenu` keys without emitting the native `contextmenu` event used by the pinned reference. The suite reports that reference OS-key behavior as `UNVERIFIED`; it does not synthesize the event or claim keyboard parity for that path. Rust must still open its ContextMenu from trusted `Shift+F10`, dismiss with Escape, and restore keyboard focus. Both implementations must pass the same pointer opening, prefix selection, Escape dismissal, return-focus assertions, and exact pixel comparisons. Chromium retains the reference keyboard assertion as well.
 
 CI builds each style once on the GitHub runner, then runs Chromium, Firefox, and WebKit in parallel in the matching Playwright image. The image includes the browsers, fonts, and system libraries; jobs do not install them through apt. All three browsers must pass. Native Safari and mobile browsers are outside CI. To reproduce one style locally:
 

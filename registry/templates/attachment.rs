@@ -11,10 +11,29 @@ tv! {
             description: "{{attachment.AttachmentDescription.span1}}",
             actions: "{{attachment.AttachmentActions.div1}}",
             action: "{{button.base}} {{button.variant.ghost}} {{button.size.icon-xs}} {{attachment.AttachmentAction.Button1}}",
+            configurable_action: "{{button.base}} {{attachment.AttachmentAction.Button1}}",
             trigger: "{{attachment.AttachmentTrigger.button1}}",
             group: "{{attachment.AttachmentGroup.div1}}",
         },
         variants: {
+            action_variant: {
+                Default => { configurable_action: "{{button.variant.default}}" },
+                Outline => { configurable_action: "{{button.variant.outline}}" },
+                Secondary => { configurable_action: "{{button.variant.secondary}}" },
+                Ghost => { configurable_action: "{{button.variant.ghost}}" },
+                Destructive => { configurable_action: "{{button.variant.destructive}}" },
+                Link => { configurable_action: "{{button.variant.link}}" },
+            },
+            action_size: {
+                Default => { configurable_action: "{{button.size.default}}" },
+                Xs => { configurable_action: "{{button.size.xs}}" },
+                Sm => { configurable_action: "{{button.size.sm}}" },
+                Lg => { configurable_action: "{{button.size.lg}}" },
+                Icon => { configurable_action: "{{button.size.icon}}" },
+                IconXs => { configurable_action: "{{button.size.icon-xs}}" },
+                IconSm => { configurable_action: "{{button.size.icon-sm}}" },
+                IconLg => { configurable_action: "{{button.size.icon-lg}}" },
+            },
             size: {
                 Default => { base: "{{attachment.attachmentVariants.size.default}}" },
                 Sm => { base: "{{attachment.attachmentVariants.size.sm}}" },
@@ -153,6 +172,37 @@ pub fn attachment_trigger() -> html::HtmlElement<html::Button, impl leptos::attr
         .attr("data-slot", "attachment-trigger")
         .attr("type", "button")
         .class(attachment_style().trigger().classes())
+}
+
+/// Replace the trigger root; button-specific attributes are deliberately not added.
+pub fn attachment_trigger_on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+    root: html::HtmlElement<E, A, ()>,
+) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+    root.attr("data-slot", "attachment-trigger")
+        .class(attachment_style().trigger().classes())
+}
+
+pub use attachment_style::{
+    ActionSize as AttachmentActionSize, ActionVariant as AttachmentActionVariant,
+};
+
+/// The configurable equivalent of `attachment_action()` (ghost, icon-xs).
+pub fn attachment_action_with(
+    variant: AttachmentActionVariant,
+    size: AttachmentActionSize,
+) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    html::button()
+        .attr("data-slot", "attachment-action")
+        .attr("data-variant", variant.as_str())
+        .attr("data-size", size.as_str())
+        .attr("type", "button")
+        .class(
+            attachment_style()
+                .action_variant(variant)
+                .action_size(size)
+                .configurable_action()
+                .classes(),
+        )
 }
 
 pub fn attachment_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {

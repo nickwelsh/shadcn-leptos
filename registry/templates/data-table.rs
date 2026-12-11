@@ -20,6 +20,12 @@ pub struct DataTableBuilder {
     columns: Vec<String>,
     label: String,
     page_size: usize,
+    selection_mode: TableSelectionMode,
+    selected_keys: Option<Signal<Vec<String>>>,
+    on_selection_change: Option<Callback<Vec<String>>>,
+    hidden_columns: Option<Signal<Vec<usize>>>,
+    cell: Option<StoredValue<Box<dyn Fn(usize, usize, String) -> AnyView + Send + Sync>>>,
+    actions: Option<StoredValue<Box<dyn Fn(usize, Vec<String>) -> AnyView + Send + Sync>>>,
 }
 pub fn data_table(
     label: impl Into<String>,
@@ -29,9 +35,48 @@ pub fn data_table(
         columns: columns.into_iter().map(Into::into).collect(),
         label: label.into(),
         page_size: 10,
+        selection_mode: TableSelectionMode::None,
+        selected_keys: None,
+        on_selection_change: None,
+        hidden_columns: None,
+        cell: None,
+        actions: None,
     }
 }
 impl DataTableBuilder {
+    /// Row keys are stable zero-based source indices, unaffected by sorting or paging.
+    pub fn selection_mode(mut self, mode: TableSelectionMode) -> Self {
+        self.selection_mode = mode;
+        self
+    }
+    pub fn selected_keys(mut self, keys: impl Into<Signal<Vec<String>>>) -> Self {
+        self.selected_keys = Some(keys.into());
+        self
+    }
+    pub fn on_selection_change(mut self, f: impl Fn(Vec<String>) + Send + Sync + 'static) -> Self {
+        self.on_selection_change = Some(Callback::new(f));
+        self
+    }
+    pub fn hidden_columns(mut self, columns: impl Into<Signal<Vec<usize>>>) -> Self {
+        self.hidden_columns = Some(columns.into());
+        self
+    }
+    pub fn cell<V: IntoView + 'static>(
+        mut self,
+        f: impl Fn(usize, usize, String) -> V + Send + Sync + 'static,
+    ) -> Self {
+        self.cell = Some(StoredValue::new(Box::new(move |r, c, v| {
+            f(r, c, v).into_any()
+        })));
+        self
+    }
+    pub fn actions<V: IntoView + 'static>(
+        mut self,
+        f: impl Fn(usize, Vec<String>) -> V + Send + Sync + 'static,
+    ) -> Self {
+        self.actions = Some(StoredValue::new(Box::new(move |r, v| f(r, v).into_any())));
+        self
+    }
     pub fn page_size(mut self, n: usize) -> Self {
         self.page_size = n.max(1);
         self
@@ -65,12 +110,21 @@ impl DataTableBuilder {
             })
         });
         let cols = self.columns.len();
+        let hidden = self.hidden_columns;
+        let cell = self.cell;
+        let actions = self.actions;
+        let selected = RwSignal::new(Vec::<String>::new());
+        let keys = self.selected_keys.unwrap_or_else(|| selected.into());
+        let on_selection_change = self.on_selection_change;
         let headers = self
             .columns
             .into_iter()
             .enumerate()
             .map(|(i, title)| {
                 table_head()
+                    .attr("hidden", move || {
+                        hidden.is_some_and(|h| h.get().contains(&i))
+                    })
                     .attr("scope", "col")
                     .attr("aria-sort", move || {
                         sort.get().and_then(|(j, asc)| {
@@ -104,7 +158,16 @@ impl DataTableBuilder {
                                 html::tr()
                                     .child(
                                         html::td()
-                                            .attr("colspan", cols.max(1).to_string())
+                                            .attr("colspan", move || {
+                                                let visible = (0..cols)
+                                                    .filter(|i| {
+                                                        !hidden.is_some_and(|h| h.get().contains(i))
+                                                    })
+                                                    .count();
+                                                (visible + usize::from(actions.is_some()))
+                                                    .max(1)
+                                                    .to_string()
+                                            })
                                             .child("No results."),
                                     )
                                     .into_any(),
@@ -115,15 +178,29 @@ impl DataTableBuilder {
                             .take(size)
                             .map(|&i| {
                                 table_row()
+                                    .attr("data-row-key", i.to_string())
                                     .child(
                                         (0..cols)
                                             .map(|col| {
-                                                table_cell().child(
-                                                    rows[i].get(col).cloned().unwrap_or_default(),
-                                                )
+                                                let value =
+                                                    rows[i].get(col).cloned().unwrap_or_default();
+                                                table_cell()
+                                                    .attr("hidden", move || {
+                                                        hidden
+                                                            .is_some_and(|h| h.get().contains(&col))
+                                                    })
+                                                    .child(if let Some(cell) = cell {
+                                                        cell.with_value(|f| f(i, col, value))
+                                                    } else {
+                                                        value.into_any()
+                                                    })
                                             })
                                             .collect_view(),
                                     )
+                                    .child(actions.map(|actions| {
+                                        table_cell()
+                                            .child(actions.with_value(|f| f(i, rows[i].clone())))
+                                    }))
                                     .into_any()
                             })
                             .collect::<Vec<_>>()
@@ -172,8 +249,22 @@ impl DataTableBuilder {
                     .child(
                         table_container().child(
                             table()
+                                .selection_mode(self.selection_mode)
+                                .selected_keys(keys)
+                                .on_selection_change(move |keys| {
+                                    selected.set(keys.clone());
+                                    if let Some(f) = on_selection_change {
+                                        f.run(keys);
+                                    }
+                                })
                                 .attr("aria-label", self.label)
-                                .child((table_header().child(html::tr().child(headers)), body)),
+                                .child((
+                                    table_header().child(html::tr().child((
+                                        headers,
+                                        actions.map(|_| table_head().child("Actions")),
+                                    ))),
+                                    body,
+                                )),
                         ),
                     ),
                 nav,

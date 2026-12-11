@@ -64,6 +64,22 @@ impl BubbleBuilder {
         self
     }
 
+    pub fn on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+        self,
+        root: html::HtmlElement<E, A, ()>,
+    ) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+        root.attr("data-slot", "bubble")
+            .attr("data-variant", self.variant.as_str())
+            .attr("data-align", self.align.as_str())
+            .class(
+                bubble_style()
+                    .variant(self.variant)
+                    .align(self.align)
+                    .base()
+                    .classes(),
+            )
+    }
+
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
         html::div()
             .attr("data-slot", "bubble")
@@ -88,6 +104,20 @@ pub fn bubble_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attri
         .class(bubble_style().content().classes())
 }
 
+pub fn bubble_content_on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+    root: html::HtmlElement<E, A, ()>,
+) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+    root.attr("data-slot", "bubble-content")
+        .class(bubble_style().content().classes())
+}
+
+pub fn bubble_group_on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+    root: html::HtmlElement<E, A, ()>,
+) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+    root.attr("data-slot", "bubble-group")
+        .class(bubble_style().group().classes())
+}
+
 pub use bubble_style::ReactionsAlign as BubbleReactionsAlign;
 pub use bubble_style::Side as BubbleReactionsSide;
 pub struct BubbleReactionsBuilder {
@@ -108,6 +138,22 @@ impl BubbleReactionsBuilder {
     pub fn align(mut self, value: BubbleReactionsAlign) -> Self {
         self.align = value;
         self
+    }
+
+    pub fn on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+        self,
+        root: html::HtmlElement<E, A, ()>,
+    ) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+        root.attr("data-slot", "bubble-reactions")
+            .attr("data-side", self.side.as_str())
+            .attr("data-align", self.align.as_str())
+            .class(
+                bubble_style()
+                    .side(self.side)
+                    .reactions_align(self.align)
+                    .reactions()
+                    .classes(),
+            )
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {

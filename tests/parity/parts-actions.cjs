@@ -3,7 +3,20 @@ const assert = require('node:assert/strict');
 module.exports = async (page, family, name) => {
   const cell = page.locator(`[data-case="${family}/${name}"]`);
   const slot = key => cell.locator(`[data-slot="${key}"]`);
-  if (family === 'input-group' && (name === 'defaults' || name === 'block-start-icon-xs-ghost')) {
+  if (family === 'table' && name === 'with-footer') {
+    await cell.evaluate(cell => {
+      const sentinel = document.createElement('button');
+      cell.prepend(sentinel);
+      sentinel.focus();
+    });
+    await page.keyboard.press('Tab');
+    await cell.evaluate(cell => cell.firstChild.remove());
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Tea3');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Tea');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Total');
+  } else if (family === 'input-group' && (name === 'defaults' || name === 'block-start-icon-xs-ghost')) {
     const input = cell.getByRole('textbox', {name:'Address'});
     const textarea = name !== 'defaults';
     await cell.getByText('To', {exact:true}).click();

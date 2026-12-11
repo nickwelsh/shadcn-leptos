@@ -63,13 +63,26 @@ const CATALOG: &[Component] = include!("catalog.rs");
 const SUPPORT: &[Component] = &[
     component!(
         "menu-support",
-        &[aria("leptos_aria_list_box"), aria("leptos_aria_menu")],
-        &[],
+        &[
+            aria("leptos_aria_list_box"),
+            aria("leptos_aria_menu"),
+            aria("leptos_aria_utils")
+        ],
+        &["preview-portal"],
         &[]
     ),
     component!(
         "preview-portal",
-        &[package("web-sys", "0.3", &["ResizeObserver", "DomRect"])],
+        &[package(
+            "web-sys",
+            "0.3",
+            &[
+                "ResizeObserver",
+                "DomRect",
+                "NodeList",
+                "CssStyleDeclaration"
+            ]
+        )],
         &[],
         &[]
     ),

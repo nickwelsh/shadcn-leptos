@@ -76,3 +76,50 @@ pub fn breadcrumb_more() -> impl IntoView {
         html::span().class("sr-only").child("More"),
     ))
 }
+
+/// A collection entry. The last entry is always the current page, even when it
+/// has an href; preceding entries get a separator inside their list item.
+pub struct BreadcrumbEntry {
+    pub label: String,
+    pub href: Option<String>,
+}
+impl BreadcrumbEntry {
+    pub fn new(label: impl Into<String>, href: Option<String>) -> Self {
+        Self {
+            label: label.into(),
+            href,
+        }
+    }
+}
+
+pub fn breadcrumb_collection(entries: impl IntoIterator<Item = BreadcrumbEntry>) -> impl IntoView {
+    let entries: Vec<_> = entries.into_iter().collect();
+    let len = entries.len();
+    breadcrumb().child(
+        breadcrumb_list().child(
+            entries
+                .into_iter()
+                .enumerate()
+                .map(|(index, entry)| {
+                    let current = index + 1 == len;
+                    let content = if current {
+                        // Aria collections keep the link recipe for the current
+                        // item; the explicit page helper remains foreground.
+                        breadcrumb_link()
+                            .attr("role", "link")
+                            .attr("aria-disabled", "true")
+                            .attr("aria-current", "page")
+                            .child(entry.label)
+                            .into_any()
+                    } else {
+                        breadcrumb_link()
+                            .attr("href", entry.href)
+                            .child(entry.label)
+                            .into_any()
+                    };
+                    breadcrumb_item().child((content, (!current).then(breadcrumb_separator)))
+                })
+                .collect_view(),
+        ),
+    )
+}
