@@ -44,6 +44,10 @@ fn adding_later_preserves_source_and_icon_customizations() {
     .unwrap();
     ok(p, &["init", "--preset", "b1a0RuodW"]);
     assert!(!p.join("src/components").exists());
+    assert_eq!(
+        text(p, "assets/shadcn-leptos/LICENSE-shadcn-leptos"),
+        include_str!("../LICENSE")
+    );
     let css = text(p, "assets/app.css");
     assert!(css.contains("body { margin: 0; }") && css.contains("@source \"../src\";"));
     let config: Value = serde_json::from_str(&text(p, "components.json")).unwrap();
@@ -55,6 +59,10 @@ fn adding_later_preserves_source_and_icon_customizations() {
     assert!(!p.join("icons").exists());
     assert!(!p.join("src/components/ui/icons.rs").exists());
     assert!(!text(p, "Cargo.toml").contains("iconify"));
+    assert_eq!(
+        text(p, "src/components/ui/LICENSE-shadcn-leptos"),
+        include_str!("../LICENSE")
+    );
     let button = "src/components/ui/button.rs";
     let own = text(p, button) + "\n// my button\n";
     fs::write(p.join(button), &own).unwrap();

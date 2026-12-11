@@ -4,11 +4,13 @@ Install editable shadcn/ui components in a Leptos 0.8 app. The registry includes
 
 ## Install and initialize
 
-Install the CLI from this checkout:
+Install the CLI with Rust 1.89 or newer:
 
 ```sh
-cargo install --locked --path .
+cargo install --locked shadcn-leptos-cli --version 0.1.0
 ```
+
+To build from a checkout instead, run `cargo install --locked --path .`.
 
 In your Leptos app, paste a code from [shadcn/create](https://ui.shadcn.com/create). This example uses Mira, a zinc base, a blue theme, and Tabler icons.
 
@@ -144,4 +146,6 @@ The reference builds shadcn’s TSX with its own style transformer, initialized 
 
 These checks cover the named cases, not every possible composition, browser, font, or animation. The harness checks the installed light and dark color tokens against shadcn’s neutral palette before rendering. Both pages use the same font. CI also compares the SVG artwork for all component icon roles against all five upstream libraries. Set `PARITY_ICONS=tabler` (or `hugeicons`, `phosphor`, `remixicon`) to run browser comparisons with another icon library. The data table and date picker compare compositions of upstream parts; they have no standalone upstream registry file.
 
-Registry data and license details are in [registry/README.md](registry/README.md).
+## License
+
+The project's own code is available under the [MIT license](LICENSE). Bundled shadcn styles, animation styles and icon assets retain their third-party licenses, which the installer copies into your application. Registry data and third-party license details are in [registry/README.md](registry/README.md).

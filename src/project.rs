@@ -245,6 +245,10 @@ impl<'a> Edits<'a> {
             .parent()
             .unwrap_or(Path::new(""))
             .join("shadcn-leptos");
+        self.create(
+            &dir.join("LICENSE-shadcn-leptos"),
+            include_str!("../LICENSE").into(),
+        )?;
         let mut imports = String::new();
         for (package, file, source, license, license_text) in [
             (

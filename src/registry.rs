@@ -227,6 +227,10 @@ pub fn add(edits: &mut Edits<'_>, preset: &Preset, components: &[String]) -> Res
         &ui.join("LICENSE-shadcn"),
         include_str!("../registry/LICENSE-shadcn").into(),
     )?;
+    edits.create(
+        &ui.join("LICENSE-shadcn-leptos"),
+        include_str!("../LICENSE").into(),
+    )?;
     let manifest_path = Path::new("Cargo.toml");
     let mut manifest: DocumentMut = edits
         .read(manifest_path)?
