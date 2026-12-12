@@ -231,17 +231,18 @@ module.exports = async (page, family, name, capture) => {
     const moved = await thumb.boundingBox();
     await page.mouse.move(moved.x+moved.width/2,moved.y+moved.height/2);
     await page.mouse.down();
-    // Leave the slider vertically while changing its horizontal value. A
-    // listener attached only to the root loses both the drag and its commit.
-    await page.mouse.move(track.x+track.width/2,track.y+track.height+60,{steps:8});
-    assert.equal(await inputs.first().inputValue(),'50');
+    // Leave the root on both axes. Clamp to a known endpoint rather than
+    // assuming delta-based and absolute pointer mapping round the midpoint
+    // identically. A root-only listener loses both this drag and its commit.
+    await page.mouse.move(track.x-20,track.y+track.height+60,{steps:8});
+    assert.equal(await inputs.first().inputValue(),'0');
     assert.equal(await inputs.nth(1).inputValue(),'80');
     await output(2);
     await payload(accepted);
-    assert.deepEqual(await root.locator('form').evaluate(el=>[...new FormData(el)]),[['low','50'],['high','80']]);
+    assert.deepEqual(await root.locator('form').evaluate(el=>[...new FormData(el)]),[['low','0'],['high','80']]);
     await page.mouse.up();
     await output(3);
-    await payload([50,80]);
+    await payload([0,80]);
     await page.mouse.move(0,0);
     await output(3);
     await snap('outside-root-commit');

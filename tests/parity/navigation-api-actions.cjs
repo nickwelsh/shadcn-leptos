@@ -282,6 +282,7 @@ module.exports = async (page, family, name, capture) => {
     await page.getByRole('link',{name:'Product guide',exact:true}).waitFor({state:'visible'});
     await followsActiveTrigger('Products');
     await page.keyboard.press('Escape');
+    await page.getByRole('link',{name:'Product guide',exact:true}).waitFor({state:'hidden'});
     await button('Products').press('ArrowRight');
     assert.ok(await button('Learn').evaluate(el=>el===document.activeElement));
     await button('Learn').press('ArrowDown');

@@ -302,8 +302,11 @@ async function main() {
   assert.ok(['chromium','firefox','webkit'].includes(engine), `Unknown PARITY_BROWSER: ${engine}`);
   // Otherwise successive captures of shadcn itself can disagree on rounded
   // edges depending on which tiles Chromium partially repainted.
+  // LCD antialiasing can differ across backing layers when enabled by host
+  // fontconfig. Use grayscale text on both pages regardless of the runner's
+  // subpixel configuration, retaining exact RGBA checks.
   const browser = await ({chromium,firefox,webkit})[engine].launch(engine === 'chromium' ? {args:['--disable-gpu','--disable-partial-raster',
-    '--disable-threaded-animation','--run-all-compositor-stages-before-draw']} : {});
+    '--disable-threaded-animation','--run-all-compositor-stages-before-draw','--disable-lcd-text']} : {});
   console.log(`Comparing ${style} in ${engine} ${browser.version()}`);
   const failed = [];
   try {

@@ -316,6 +316,11 @@ impl CarouselBuilder {
                     return;
                 }
                 if let Some(el) = viewport.get_untracked() {
+                    // Text selection can auto-scroll hidden slides during a
+                    // held drag. Preserve focus on embedded actions, though.
+                    if target.closest("button, a[href]").ok().flatten().is_none() {
+                        e.prevent_default();
+                    }
                     let (at, offset) = if vertical {
                         (e.client_y(), el.scroll_top())
                     } else {
