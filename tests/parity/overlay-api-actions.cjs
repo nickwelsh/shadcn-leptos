@@ -24,7 +24,7 @@ module.exports = async (page, family, name, capture) => {
     const trigger=button('Open targeted');await trigger.click();
     const popup=modal('Targeted heading',family==='dialog'?'dialog':'alertdialog');await popup.waitFor();
     assert.equal(await page.locator(`#api-${family}-target`).getByRole(family==='dialog'?'dialog':'alertdialog').count(),1,'requested target owns modal');
-    if(capture && family==='dialog') await hoverDialogSurface(popup);
+    if(capture) await hoverDialogSurface(popup);
     if(capture) await capture('targeted-modal');
     await popup.getByRole('button',{name:'Done',exact:true}).click();await closed(popup);
     assert.ok(await trigger.evaluate(el=>el===document.activeElement));return;
@@ -34,6 +34,7 @@ module.exports = async (page, family, name, capture) => {
     const popup=modal('Separate confirmation','alertdialog');await popup.waitFor();
     for(const part of ['header','title','description','footer']) assert.equal(await page.locator(`[data-slot="alert-dialog-${part}"]:visible`).count(),1,`composed ${part}`);
     assert.equal(await popup.getByText('Review before continuing',{exact:true}).count(),1);
+    if(capture) await hoverDialogSurface(popup);
     if(capture) await capture('separate-alert-parts');
     await popup.getByRole('button',{name:'Cancel',exact:true}).click();await closed(popup);return;
   }

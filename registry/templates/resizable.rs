@@ -204,7 +204,7 @@ impl ResizableBuilder {
                             .to_string()
                     })
                     .class(resizable_style().panel().classes())
-                    .style(move || format!("flex: {} 1 0px", sizes.get()[i]))
+                    .style(move || format!("flex: {} 1 0px; overflow:hidden", sizes.get()[i]))
                     .child(panel.content)
                     .into_any(),
             );

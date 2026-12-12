@@ -198,6 +198,15 @@ async function compareFamily(browser, family, styles) {
               await page.locator('[data-slot=sheet-content]:visible').waitFor();
             } else await (modal ? modals : overlays).open(page,c.family,c.name);
             if (modal || mobile) await page.mouse.move(0,0);
+            if (c.family === 'context-menu' && c.name === 'submenu') {
+              // Capture a deliberately open submenu, not the transient state
+              // left when the entering parent crosses a stationary pointer.
+              // Match the compositor path of portaled and inline submenu
+              // shadows without promoting their fixed-position ancestors.
+              await page.addStyleTag({content:'[data-slot=context-menu-sub-content], [data-submenu-panel]>[data-slot=context-menu-content]{will-change:transform}'});
+              await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+              await page.getByRole('menuitem',{name:'PDF document',exact:true}).waitFor({state:'visible'});
+            }
             await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
             return PNG.sync.read(await page.screenshot());
           } finally { await page.close(); }

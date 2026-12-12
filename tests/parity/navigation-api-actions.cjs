@@ -206,6 +206,11 @@ module.exports = async (page, family, name, capture) => {
       // without pretending that the OS-key path above has been verified.
       await trigger.click({button:'right'});
       await menu.waitFor({state:'visible'});
+      // Entry motion can cross the stationary pointer. Establish the intended
+      // hovered item instead of capturing incidental focus from that motion.
+      const first = menu.getByRole('menuitem',{name:'Open',exact:true});
+      await first.hover();
+      await page.waitForFunction(el=>el===document.activeElement,await first.elementHandle());
       if(capture) await capture('pointer-reopened-menu');
       await page.keyboard.press('Escape');
       await menu.waitFor({state:'hidden'});
