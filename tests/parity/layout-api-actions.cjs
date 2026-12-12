@@ -31,6 +31,7 @@ module.exports = async (page, family, name, capture) => {
     await root.getByRole('button',{name:'Last slide'}).click();
     await root.getByRole('button',{name:'Advance',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector(`[data-case="${id}"] output`).textContent==='0',`${family}/${name}`);
+    await page.waitForFunction(el=>Math.abs(el.querySelector('[data-slot=carousel-item]').getBoundingClientRect().right-el.getBoundingClientRect().right)<.001,await viewport.elementHandle());
     const box=await viewport.boundingBox();
     const slide=await viewport.locator('[data-slot=carousel-item]').first().boundingBox();
     await page.mouse.move(box.x+box.width*.2,box.y+box.height/2);
@@ -40,6 +41,13 @@ module.exports = async (page, family, name, capture) => {
     // a fling whose spring can stop at a fractional pixel upstream.
     await page.mouse.move(box.x+box.width*.2+slide.width,box.y+box.height/2,{steps:12});
     await page.waitForTimeout(250);
+    // A wall-clock pause alone does not guarantee Embla rendered its held
+    // endpoint. Observe that before releasing its spring. Native scroll-snap
+    // wraps on release instead; both must settle at the same edge below.
+    if (await output.getAttribute('data-settled') !== null) {
+      await page.waitForFunction(el=>Math.abs(el.querySelector('[data-slot=carousel-item]:last-child').getBoundingClientRect().right-el.getBoundingClientRect().right)<.001,await viewport.elementHandle());
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    }
     await page.mouse.up();
     await page.waitForFunction(id=>document.querySelector(`[data-case="${id}"] output`).textContent==='2',`${family}/${name}`);
     // Embla emits select when a drag chooses its destination, before its RAF

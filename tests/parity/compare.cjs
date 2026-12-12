@@ -203,7 +203,8 @@ async function compareFamily(browser, family, styles) {
               // left when the entering parent crosses a stationary pointer.
               // Match the compositor path of portaled and inline submenu
               // shadows without promoting their fixed-position ancestors.
-              await page.addStyleTag({content:'[data-slot=context-menu-sub-content], [data-submenu-panel]>[data-slot=context-menu-content]{will-change:transform}'});
+              // WebKit needs an actual transform, not a will-change hint.
+              await page.addStyleTag({content:'[data-slot=context-menu-sub-content], [data-submenu-panel]>[data-slot=context-menu-content]{transform:translateZ(0)}'});
               await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
               await page.getByRole('menuitem',{name:'PDF document',exact:true}).waitFor({state:'visible'});
             }

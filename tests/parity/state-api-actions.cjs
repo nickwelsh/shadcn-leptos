@@ -235,6 +235,10 @@ module.exports = async (page, family, name, capture) => {
     // assuming delta-based and absolute pointer mapping round the midpoint
     // identically. A root-only listener loses both this drag and its commit.
     await page.mouse.move(track.x-20,track.y+track.height+60,{steps:8});
+    // Pointer delivery and React's input update need not finish in the same
+    // task. Keep holding the thumb until the endpoint renders, before checking
+    // that neither the commit count nor its payload changed during the drag.
+    await page.waitForFunction(id=>document.querySelector(`[data-case="${id}"] input[type=range]`).value==='0',`${family}/${name}`);
     assert.equal(await inputs.first().inputValue(),'0');
     assert.equal(await inputs.nth(1).inputValue(),'80');
     await output(2);
