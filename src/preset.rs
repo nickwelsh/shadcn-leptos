@@ -6,6 +6,8 @@ use url::Url;
 type Fields = BTreeMap<String, String>;
 type Options = BTreeMap<String, Vec<String>>;
 
+pub const INTENT_UI: &str = "intent-ui";
+
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Preset {
@@ -31,6 +33,11 @@ const LAYOUT: &[(&str, u32)] = &[
 
 impl Preset {
     pub fn parse(input: &str) -> Result<Self> {
+        if input == INTENT_UI {
+            let mut preset = Self::parse("b0")?;
+            preset.fields.insert("style".into(), INTENT_UI.into());
+            return Ok(preset);
+        }
         let mut options: Options = serde_json::from_str(include_str!("../registry/options.json"))?;
         options.insert("chartColor".into(), options["theme"].clone());
         options.insert(
@@ -138,6 +145,7 @@ impl Preset {
                 .get(field)
                 .with_context(|| format!("preset is missing {field}"))?;
             let key = match field {
+                "style" if val == INTENT_UI => continue,
                 "chartColor" => "theme",
                 "fontHeading" if val == "inherit" => continue,
                 "fontHeading" => "font",
@@ -170,6 +178,9 @@ impl Preset {
 
     pub fn css(&self, source_path: &str) -> Result<(String, String)> {
         let f = &self.fields;
+        if f["style"] == INTENT_UI {
+            return Ok((String::new(), format!("\n@source \"{source_path}\";\n")));
+        }
         let colors: BTreeMap<String, BTreeMap<String, Fields>> =
             serde_json::from_str(include_str!("../registry/themes.json"))?;
         let fonts: BTreeMap<String, Fields> =

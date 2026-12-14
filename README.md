@@ -25,6 +25,8 @@ Use `--css assets/app.css` to select a stylesheet and `--package my-app` to sele
 
 The registry includes Nova, Vega, Maia, Lyra, Mira, Luma, Sera, and Rhea. Preset codes select the visual design. The generated Rust implementation always uses the Aria component family. Component source lives under `components/ui` next to your crate entry point.
 
+For [Intent UI](https://intentui.com), use `shadcn-leptos init --preset intent-ui` instead of a Create code. This installs Intent UI's default light and dark theme and one set of component styles. It uses the same Rust component APIs, with Intent UI artwork where adapted and Lucide elsewhere. Parts without an Intent UI adaptation keep their Nova recipes and use the Intent UI palette. Customize the theme in `shadcn-leptos/intent-ui.css` beside your Tailwind entry.
+
 ## Add components
 
 ```sh
@@ -121,7 +123,10 @@ To repeat the browser check, install the `wasm32-unknown-unknown` target, make a
 npm ci --prefix tests
 (cd tests && npx playwright install chromium)
 bash tests/browser.sh
+bash tests/browser.sh intent-ui
 ```
+
+`INTENT_JOBS=4 bash tests/intent-parity.sh` compares a freshly installed Intent UI preset with the pinned React Intent UI source in Chromium. It covers the families with Intent UI recipe overrides, in light and dark mode at desktop and narrow widths. It reports exact pixel matches and saves differing screenshot pairs and `results.json` under `target/parity/results/chromium/intent-ui/`. Set `INTENT_SAVE_MATCHES=1` to also save matching pairs, or `CHROME_BIN` to use an installed Chrome executable instead of Playwright's bundled Chromium.
 
 `bash tests/parity.sh` compares fresh CLI installs with a checksum-pinned shadcn checkout **in the same browser**. It runs every catalog family in all eight styles, with Lucide icons, Inter, and the neutral theme, in light and dark mode. Chromium is the default. To run one style in Firefox, for example:
 

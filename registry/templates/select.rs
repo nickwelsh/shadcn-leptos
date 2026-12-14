@@ -291,7 +291,10 @@ pub fn Select(
     let viewport = NodeRef::<html::Div>::new();
     let panel = NodeRef::<html::Div>::new();
     {
-        let placement = placement.unwrap_or_default();
+        let placement = placement.unwrap_or_else(|| PopupPlacement {
+            side_offset: if {{intent_ui}} { 8.0 } else { PopupPlacement::default().side_offset },
+            ..Default::default()
+        });
         Effect::new(move |_| {
             if !open.get() {
                 return;
@@ -477,7 +480,7 @@ pub fn Select(
 
     let show = {
         let options = options.clone();
-        move |backwards: bool| {
+        move |backwards: bool, focus_edge: bool| {
             if disabled.get_untracked() {
                 return;
             }
@@ -488,7 +491,9 @@ pub fn Select(
                 .iter()
                 .find(|item| !item.disabled && Some(&item.value) == current.as_ref())
                 .or_else(|| {
-                    if backwards {
+                    if !focus_edge {
+                        None
+                    } else if backwards {
                         enabled.next_back()
                     } else {
                         enabled.next()
@@ -990,17 +995,17 @@ pub fn Select(
         })
         .disabled(move || disabled.get())
         .class(styles.trigger().classes())
-        .on(ev::click, move |_| {
+        .on(ev::click, move |event| {
             if open.get_untracked() {
                 open.set(false);
             } else {
-                open_on_click(false);
+                open_on_click(false, !{{intent_ui}} || event.detail() == 0);
             }
         })
         .on(ev::keydown, move |event| {
             if matches!(event.key().as_str(), "ArrowUp" | "ArrowDown") {
                 event.prevent_default();
-                show(event.key() == "ArrowUp");
+                show(event.key() == "ArrowUp", true);
             } else if event.key() == "Escape" {
                 // A pointer selection may already have restored this button.
                 // Subsequent keyboard dismissal still needs a visible focus cue.

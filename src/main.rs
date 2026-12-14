@@ -4,7 +4,7 @@ mod registry;
 
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
-use preset::Preset;
+use preset::{INTENT_UI, Preset};
 use project::{Edits, Project};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -31,9 +31,9 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
-    /// Apply a shadcn/create preset and configure Tailwind v4.
+    /// Apply a style preset and configure Tailwind v4.
     Init {
-        /// An encoded Create preset or a https://ui.shadcn.com/create URL.
+        /// An encoded Create preset, a https://ui.shadcn.com/create URL, or intent-ui.
         #[arg(long)]
         preset: Option<String>,
         /// Tailwind v4 entry stylesheet, relative to the selected package.
@@ -91,7 +91,8 @@ fn main() -> Result<()> {
                         && css.as_ref().is_none_or(|p| *p == config.css),
                     "already initialized; existing configuration and stylesheet were preserved"
                 );
-                edits.style_utilities(&config.css)?;
+                config.preset.validate()?;
+                edits.style_utilities(&config.css, config.preset.fields["style"] == INTENT_UI)?;
                 edits.apply()?;
                 println!("Already initialized.");
                 return Ok(());
@@ -99,7 +100,7 @@ fn main() -> Result<()> {
             let preset = match preset {
                 Some(input) => Preset::parse(&input)?,
                 None if io::stdin().is_terminal() => {
-                    eprint!("Create preset or URL [b0, Nova/Lucide]: ");
+                    eprint!("Create preset, URL, or intent-ui [b0, Nova/Lucide]: ");
                     io::stderr().flush()?;
                     let mut input = String::new();
                     io::stdin().read_line(&mut input)?;
@@ -175,7 +176,7 @@ fn main() -> Result<()> {
                 preset.fields["iconLibrary"],
                 css.display()
             );
-            edits.style_utilities(&css)?;
+            edits.style_utilities(&css, preset.fields["style"] == INTENT_UI)?;
             edits.put(
                 config_path,
                 serde_json::to_string_pretty(&Config { preset, css })? + "\n",
@@ -194,7 +195,7 @@ fn main() -> Result<()> {
                 .context("run shadcn-leptos init first")?;
             let config: Config = serde_json::from_str(&contents)?;
             config.preset.validate()?;
-            edits.style_utilities(&config.css)?;
+            edits.style_utilities(&config.css, config.preset.fields["style"] == INTENT_UI)?;
             registry::add(&mut edits, &config.preset, &components)?;
         }
     }

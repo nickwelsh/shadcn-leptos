@@ -12,3 +12,9 @@ Register a new family with its template, crates, component dependencies, and ico
 
 
 The shared Tailwind variants and utilities in `css/utilities.css` come from the same upstream revision. Save shadcn’s published `tailwind.css` alongside the input snapshots when refreshing the registry. `css/animations.css` is the distribution stylesheet from tw-animate-css 1.4.0. The CLI installs both stylesheets and their licenses in apps that use the offline registry.
+
+## Intent UI
+
+`css/intent-ui.css` uses `theme-default` from the [official Intent UI registry](https://github.com/irsyadadl/intentui/blob/7e3903d8af85ebc3a1df6e692bf3583dc0fbb85b/registry.json). It preserves the light and dark palette, radii, base rules, and touch-target utility. The Leptos adaptation adds token aliases for recipes that use shadcn names and uses the existing local animation utilities and DOM state selectors instead of the React Aria Tailwind plugin.
+
+`intent-ui.json` maps classes from the same revision's [component sources](https://github.com/irsyadadl/intentui/tree/7e3903d8af85ebc3a1df6e692bf3583dc0fbb85b/src/components/ui) to the Rust recipe slots. Review the corresponding `tv()` and JSX class expressions when refreshing an override, and translate state selectors against the Rust template's attributes. Unadapted slots resolve against Nova. Keep Intent UI outside the Create importer and bit layout; changing the list of encoded choices would change how some existing codes resolve. The installer includes the upstream MIT license with the theme and component recipes.

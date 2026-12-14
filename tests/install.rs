@@ -127,6 +127,7 @@ fn all_create_styles_and_icon_families_resolve() {
             families[i % 5]
         );
         ok(&p, &["init", "--preset", &url]);
+        assert!(!text(&p, "style/tailwind.css").contains("intent-ui.css"));
         let available = run(&p, &["list"]);
         assert!(available.status.success());
         let names = String::from_utf8(available.stdout).unwrap();
@@ -142,6 +143,39 @@ fn all_create_styles_and_icon_families_resolve() {
         let icons = text(&p, "src/components/ui/icons.rs");
         assert_eq!(icons.matches("const SELECT_").count(), 2);
     }
+}
+
+#[test]
+fn intent_ui_installs_its_theme_and_the_full_catalog() {
+    let temp = TempDir::new().unwrap();
+    let p = temp.path();
+    package(p, "app");
+    ok(p, &["init", "--preset", "intent-ui"]);
+    let config: Value = serde_json::from_str(&text(p, "components.json")).unwrap();
+    assert_eq!(config["preset"]["style"], "intent-ui");
+    let entry = text(p, "style/tailwind.css");
+    let import = "@import \"./shadcn-leptos/intent-ui.css\";";
+    assert!(entry.contains(import) && entry.contains("@source \"../src\";"));
+    assert!(!entry.contains("--radius"));
+    let theme = "style/shadcn-leptos/intent-ui.css";
+    let css = text(p, theme) + "\n/* app theme edit */\n";
+    fs::write(p.join(theme), &css).unwrap();
+    ok(p, &["init", "--preset", "intent-ui"]);
+    ok(p, &["add", "--all"]);
+    assert_eq!(text(p, theme), css);
+    assert_eq!(text(p, "style/tailwind.css"), entry);
+    assert!(text(p, "src/components/ui/button.rs").contains("[--btn-bg:var(--color-primary)]"));
+    assert!(p.join("src/components/ui/data_table.rs").is_file());
+    for path in [
+        "style/shadcn-leptos/LICENSE-intent-ui",
+        "src/components/ui/LICENSE-intent-ui",
+    ] {
+        assert_eq!(
+            text(p, path),
+            include_str!("../registry/licenses/intent-ui.txt")
+        );
+    }
+    assert!(!run(p, &["init", "--preset", "b0"]).status.success());
 }
 
 #[test]

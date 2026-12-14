@@ -6,7 +6,10 @@ use std::{
 };
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, value};
 
-use crate::{preset::Preset, project::Edits};
+use crate::{
+    preset::{INTENT_UI, Preset},
+    project::Edits,
+};
 
 type Styles = BTreeMap<String, BTreeMap<String, String>>;
 #[derive(Deserialize)]
@@ -105,6 +108,12 @@ fn render(
             .context("unclosed style placeholder")?;
         let (slot, scope) = slot.split_once('|').unwrap_or((slot, ""));
         output.push_str(before);
+        let intent = preset.fields["style"] == INTENT_UI;
+        if slot == "intent_ui" {
+            output.push_str(if intent { "true" } else { "false" });
+            rest = after;
+            continue;
+        }
         let mut classes = choices
             .get(slot)
             .with_context(|| format!("missing {} style for {slot}", preset.fields["style"]))?
@@ -212,7 +221,15 @@ pub fn add(edits: &mut Edits<'_>, preset: &Preset, components: &[String]) -> Res
         );
         resolve(name, &mut installed, &mut ordered)?;
     }
-    let styles: Styles = serde_json::from_str(include_str!("../registry/styles.json"))?;
+    let mut styles: Styles = serde_json::from_str(include_str!("../registry/styles.json"))?;
+    // Keep the catalog installable where Intent UI has no matching component or slot.
+    if preset.fields["style"] == INTENT_UI {
+        let mut classes = styles.remove("nova").context("missing Nova style")?;
+        classes.extend(serde_json::from_str::<BTreeMap<String, String>>(
+            include_str!("../registry/intent-ui.json"),
+        )?);
+        styles.insert(INTENT_UI.into(), classes);
+    }
     let choices = styles
         .get(&preset.fields["style"])
         .context("unknown style")?;
@@ -231,6 +248,12 @@ pub fn add(edits: &mut Edits<'_>, preset: &Preset, components: &[String]) -> Res
         &ui.join("LICENSE-shadcn-leptos"),
         include_str!("../LICENSE").into(),
     )?;
+    if preset.fields["style"] == INTENT_UI {
+        edits.create(
+            &ui.join("LICENSE-intent-ui"),
+            include_str!("../registry/licenses/intent-ui.txt").into(),
+        )?;
+    }
     let manifest_path = Path::new("Cargo.toml");
     let mut manifest: DocumentMut = edits
         .read(manifest_path)?
@@ -258,7 +281,7 @@ pub fn add(edits: &mut Edits<'_>, preset: &Preset, components: &[String]) -> Res
     if !roles.is_empty() {
         dependency(deps, "iconify", "=0.3.1", &["offline"])?;
         edits.module(&ui_mod, "icons")?;
-        install_icons(edits, &ui, &preset.fields["iconLibrary"], &roles)?;
+        install_icons(edits, &ui, preset, &roles)?;
     }
     edits.put(manifest_path, manifest.to_string());
     Ok(())
@@ -301,9 +324,10 @@ fn dependency(deps: &mut Item, name: &str, version: &str, features: &[&str]) -> 
 fn install_icons(
     edits: &mut Edits<'_>,
     ui: &Path,
-    family: &str,
+    preset: &Preset,
     roles: &BTreeSet<&str>,
 ) -> Result<()> {
+    let family = preset.fields["iconLibrary"].as_str();
     let icons: BTreeMap<String, BTreeMap<String, Icon>> =
         serde_json::from_str(include_str!("../registry/icons.json"))?;
     let license = match family {
@@ -340,6 +364,35 @@ fn install_icons(
     }
     let family_icons = icons.get(family).context("unknown icon family")?;
     for &role in roles {
+        if preset.fields["style"] == INTENT_UI {
+            let svg = match role {
+                "CHECKBOX_CHECK" | "SELECT_ITEM_CHECK" => {
+                    Some(include_str!("../registry/artwork/intent-check.svg"))
+                }
+                "SELECT_TRIGGER" => Some(include_str!("../registry/artwork/intent-chevron.svg")),
+                "SPINNER" => Some(include_str!("../registry/artwork/intent-ring.svg")),
+                _ => None,
+            };
+            if let Some(svg) = svg {
+                if role != "SPINNER" {
+                    edits.create(
+                        &Path::new("icons").join("LICENSE-heroicons"),
+                        include_str!("../registry/licenses/heroicons.txt").into(),
+                    )?;
+                }
+                if !parsed
+                    .items
+                    .iter()
+                    .any(|i| matches!(i, syn::Item::Const(c) if c.ident == role))
+                {
+                    content.push_str(&format!(
+                        "\npub(super) const {role}: &str = {:?};\n",
+                        svg.trim()
+                    ));
+                }
+                continue;
+            }
+        }
         let icon = family_icons
             .get(role)
             .with_context(|| format!("missing {family} icon {role}"))?;

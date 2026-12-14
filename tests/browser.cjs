@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
 const { compile } = require("@tailwindcss/node");
 const { Scanner } = require("@tailwindcss/oxide");
 
-// Arguments are a fixture project initialized with b1a0RuodW, its wasm-bindgen
+// Arguments are an initialized fixture project, its wasm-bindgen
 // --target web output directory, and the HTML produced by the render binary.
 async function main(app, wasm, rendered) {
   const entry = path.join(app, "style/tailwind.css");
@@ -25,8 +25,14 @@ async function main(app, wasm, rendered) {
     ]));
     const button = page.getByRole("button", { name: "Pressed 0" });
     const select = page.getByRole("combobox", { name: "Fruit" });
-    assert.equal(await button.evaluate(el => getComputedStyle(el).height), "28px");
-    assert.equal(await select.evaluate(el => getComputedStyle(el).height), "28px");
+    const { style } = JSON.parse(fs.readFileSync(path.join(app, "components.json"))).preset;
+    const intent = style === "intent-ui";
+    assert.equal(await button.evaluate(el => getComputedStyle(el).height), intent ? "36px" : "28px");
+    assert.equal(await select.evaluate(el => getComputedStyle(el).height), intent ? "36px" : "28px");
+    if (intent) {
+      assert.equal(await page.locator("body").evaluate(el => getComputedStyle(el).backgroundColor), "oklch(1 0 0)");
+      assert.equal(await button.evaluate(el => getComputedStyle(el).borderRadius), "8px");
+    }
     assert.equal(await select.locator(":scope > svg[aria-hidden=true]").count(), 1);
     await page.evaluate(async () => {
       window.ssrTrigger = document.getElementById("fruit");
@@ -79,6 +85,7 @@ async function main(app, wasm, rendered) {
     const light = await background();
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     assert.notEqual(await background(), light);
+    if (intent) assert.equal(await background(), "oklch(0.181 0.005 285.823)");
     await page.getByRole("button", {name:"Shipping"}).click();
     await page.getByText("Delivery takes two days.").waitFor();
     await page.getByRole("button", {name:"Returns"}).click();
@@ -86,6 +93,12 @@ async function main(app, wasm, rendered) {
     await page.getByRole("checkbox", {name:"Notify me"}).focus();
     await page.keyboard.press("Space");
     assert.ok(await page.getByRole("checkbox", {name:"Notify me"}).isChecked());
+    if (intent) {
+      const label = page.locator("[data-slot=checkbox]", { hasText: "Notify me" });
+      const indicator = label.locator("[data-slot=checkbox-indicator]");
+      await page.waitForFunction(el => getComputedStyle(el).backgroundColor === "oklch(0.546 0.245 262.881)", await indicator.elementHandle(), { timeout: 2500 });
+      assert.ok((await label.boundingBox()).width > (await indicator.boundingBox()).width);
+    }
     await page.getByRole("tab", {name:"Account",exact:true}).focus();
     await page.keyboard.press("ArrowRight");
     await page.getByRole("tab", {name:"Billing", selected:true}).waitFor();
@@ -173,7 +186,7 @@ async function main(app, wasm, rendered) {
     await page.keyboard.press("Enter");
     assert.equal(await calendar.getByRole("gridcell",{selected:true}).getAttribute("aria-label"),"2026-06-03");
     assert.deepEqual(errors, []);
-    console.log("Mira catalog hydration, theme, SVG, keyboard, focus, form, collection, and overlay checks passed.");
+    console.log(`${style} catalog hydration, theme, SVG, keyboard, focus, form, collection, and overlay checks passed.`);
   } finally { await browser.close(); }
 }
 main(...process.argv.slice(2)).catch(e => { console.error(e);process.exitCode=1; });

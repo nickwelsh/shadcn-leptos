@@ -111,6 +111,7 @@ impl PopoverBuilder {
                             PopoverPlacement::Top => super::preview_portal::PopupSide::Top,
                             PopoverPlacement::Bottom => super::preview_portal::PopupSide::Bottom,
                         },
+                        side_offset: if {{intent_ui}} { 8.0 } else { 4.0 },
                         ..Default::default()
                     }),
             ),

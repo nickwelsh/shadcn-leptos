@@ -239,7 +239,7 @@ impl<'a> Edits<'a> {
     }
     /// The Create styles use the shared state variants, scroll utilities and
     /// animations even in apps that build Tailwind without a package manager.
-    pub fn style_utilities(&mut self, entry: &Path) -> Result<()> {
+    pub fn style_utilities(&mut self, entry: &Path, intent_ui: bool) -> Result<()> {
         let mut css = self.read(entry)?.context("missing configured stylesheet")?;
         let dir = entry
             .parent()
@@ -265,7 +265,15 @@ impl<'a> Edits<'a> {
                 "LICENSE-shadcn",
                 include_str!("../registry/LICENSE-shadcn"),
             ),
-        ] {
+        ]
+        .into_iter()
+        .chain(intent_ui.then_some((
+            "",
+            "intent-ui.css",
+            include_str!("../registry/css/intent-ui.css"),
+            "LICENSE-intent-ui",
+            include_str!("../registry/licenses/intent-ui.txt"),
+        ))) {
             let relative = format!("./shadcn-leptos/{file}");
             let imports_path = |path: &str| {
                 css.lines()
@@ -276,7 +284,7 @@ impl<'a> Edits<'a> {
                             || rest.starts_with(&format!("'{path}'"))
                     })
             };
-            if imports_path(package) {
+            if !package.is_empty() && imports_path(package) {
                 continue;
             }
             self.create(&dir.join(file), source.into())?;
