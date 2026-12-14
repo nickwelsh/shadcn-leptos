@@ -100,7 +100,7 @@ impl DropdownMenuContentBuilder {
 }
 
 pub struct DropdownMenuItemBuilder {
-    menubar: Option<(&'static str, String)>,
+    menubar: Option<(&'static str, String, String)>,
     mode: dropdown_menu_style::SelectionMode,
     checked: Option<Signal<bool>>,
     variant: DropdownMenuItemVariant,
@@ -121,8 +121,13 @@ pub fn dropdown_menu_item(value: impl Into<String>) -> DropdownMenuItemBuilder {
     }
 }
 impl DropdownMenuItemBuilder {
-    pub(super) fn menubar_part(mut self, slot: &'static str, class: String) -> Self {
-        self.menubar = Some((slot, class));
+    pub(super) fn menubar_part(
+        mut self,
+        slot: &'static str,
+        class: String,
+        indicator: String,
+    ) -> Self {
+        self.menubar = Some((slot, class, indicator));
         self
     }
 
@@ -163,9 +168,9 @@ impl DropdownMenuItemBuilder {
             .selection_mode(self.mode)
             .variant(self.variant);
         let class = self.props.class;
-        let (slot, preset) = self
-            .menubar
-            .unwrap_or(("dropdown-menu-item", String::new()));
+        let (slot, preset, indicator) =
+            self.menubar
+                .unwrap_or(("dropdown-menu-item", String::new(), String::new()));
         self.props.class = Signal::derive(move || {
             styles
                 .item()
@@ -179,14 +184,22 @@ impl DropdownMenuItemBuilder {
                     html::span()
                         .attr(
                             "data-slot",
-                            if self.mode == dropdown_menu_style::SelectionMode::Single {
+                            if slot == "menubar-radio-item" {
+                                "menubar-radio-item-indicator"
+                            } else if slot == "menubar-checkbox-item" {
+                                "menubar-checkbox-item-indicator"
+                            } else if self.mode == dropdown_menu_style::SelectionMode::Single {
                                 "dropdown-menu-radio-item-indicator"
                             } else {
                                 "dropdown-menu-checkbox-item-indicator"
                             },
                         )
                         .attr("aria-hidden", "true")
-                        .class(dropdown_menu_style().check().classes())
+                        .class(if slot.starts_with("menubar-") {
+                            indicator.clone()
+                        } else {
+                            dropdown_menu_style().check().classes()
+                        })
                         .child(move || {
                             value
                                 .get()
@@ -248,10 +261,22 @@ pub fn dropdown_menu_shortcut() -> html::HtmlElement<html::Span, impl leptos::at
 pub struct DropdownMenuBuilder {
     props: leptos_aria_menu::MenuTriggerProps,
     menubar: Option<(String, String)>,
+    open: Option<RwSignal<bool>>,
+    on_open_change: Option<Callback<bool>>,
+    trigger: Option<Children>,
+    trigger_root: Option<Children>,
+    placement: Option<super::preview_portal::PopupPlacement>,
+    portal: Option<String>,
 }
 pub fn dropdown_menu(label: impl Into<String>) -> DropdownMenuBuilder {
     DropdownMenuBuilder {
         menubar: None,
+        open: None,
+        on_open_change: None,
+        trigger: None,
+        trigger_root: None,
+        placement: None,
+        portal: None,
         props: leptos_aria_menu::MenuTriggerProps::builder()
             .label(label)
             .children(Children::to_children(|| ()))
@@ -259,6 +284,37 @@ pub fn dropdown_menu(label: impl Into<String>) -> DropdownMenuBuilder {
     }
 }
 impl DropdownMenuBuilder {
+    pub fn open(mut self, open: RwSignal<bool>) -> Self {
+        self.open = Some(open);
+        self
+    }
+    pub fn on_open_change(mut self, callback: impl Fn(bool) + Send + Sync + 'static) -> Self {
+        self.on_open_change = Some(Callback::new(callback));
+        self
+    }
+    /// Replaces the contents of the semantic trigger button.
+    pub fn trigger(mut self, trigger: impl IntoView + 'static) -> Self {
+        self.trigger = Some(Children::to_children(move || trigger));
+        self
+    }
+    /// Supply one semantic trigger root (usually a button). Menu attributes and
+    /// listeners compose onto that root; no additional button is rendered.
+    /// Caller classes and listeners are retained. This takes precedence over `.trigger`.
+    pub fn trigger_root<V: IntoView + 'static>(
+        mut self,
+        trigger: impl FnOnce() -> V + Send + 'static,
+    ) -> Self {
+        self.trigger_root = Some(Children::to_children(trigger));
+        self
+    }
+    pub fn placement(mut self, placement: super::preview_portal::PopupPlacement) -> Self {
+        self.placement = Some(placement);
+        self
+    }
+    pub fn portal_target(mut self, selector: impl Into<String>) -> Self {
+        self.portal = Some(selector.into());
+        self
+    }
     pub(super) fn menubar_parts(mut self, trigger: String, content: String) -> Self {
         self.menubar = Some((trigger, content));
         self
@@ -283,19 +339,68 @@ impl DropdownMenuBuilder {
         Unsuspend::new(move || {
             let owner = Owner::new();
             let content = owner.with(move || {
-                let open = RwSignal::new(false);
+                let open = self.open.unwrap_or_else(|| RwSignal::new(false));
                 let root = NodeRef::<html::Div>::new();
-                let anchor = NodeRef::<html::Button>::new();
+                let anchor = NodeRef::<html::Custom<&'static str>>::new();
+                let popup = NodeRef::<html::Div>::new();
+                let return_focus = StoredValue::new_local(None::<web_sys::HtmlElement>);
+                let placement = self.placement;
+                let portal = self.portal;
+                let portaled = portal.is_some();
+                let bar = self.menubar.is_some();
+                Effect::new(move |previous: Option<bool>| {
+                    let shown = open.get();
+                    if previous.is_some_and(|previous| previous != shown) {
+                        if let Some(callback) = self.on_open_change { callback.run(shown); }
+                    }
+                    shown
+                });
+                Effect::new(move |_| {
+                    if !open.get() { return; }
+                    let (Some(root), Some(_anchor), Some(panel)) = (root.get(), anchor.get(), popup.get()) else { return };
+                    if portal.is_some() {
+                        let home = panel.parent_node();
+                        let target = super::preview_portal::portal_target(&root, portal.as_deref());
+                        let _ = target.append_child(&panel);
+                        let nodes = StoredValue::new_local((home, panel.clone()));
+                        on_cleanup(move || nodes.with_value(|(home, panel)| { if let Some(home) = home { let _ = home.append_child(panel); } }));
+                    }
+                    if placement.is_some() || portal.is_some() {
+                        let placement = placement.unwrap_or(super::preview_portal::PopupPlacement {
+                            align: super::preview_portal::PopupAlign::Start, ..Default::default()
+                        });
+                        let update = move || {
+                            if let (Some(anchor), Some(panel)) = (anchor.get_untracked(), popup.get_untracked()) {
+                                if bar {
+                                    super::preview_portal::position_popup_device_pixels(&anchor, &panel, placement);
+                                } else {
+                                    super::preview_portal::position_popup(&anchor, &panel, placement);
+                                }
+                            }
+                        };
+                        update();
+                        request_animation_frame(update);
+                        let resize = window_event_listener(ev::resize, move |_| update());
+                        let scroll = window_event_listener(ev::scroll, move |_| update());
+                        let callback = leptos::wasm_bindgen::closure::Closure::<dyn FnMut()>::new(update);
+                        let observer = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()).ok();
+                        if let Some(observer) = &observer { observer.observe(&panel); observer.observe(&_anchor); }
+                        let observer = StoredValue::new_local((observer, callback));
+                        on_cleanup(move || { resize.remove(); scroll.remove(); observer.with_value(|(observer, _)| { if let Some(observer) = observer { observer.disconnect(); } }); });
+                    }
+                });
                 let collection = super::menu_support::InitialFocus(StoredValue::new(None));
                 provide_context(collection);
                 provide_context(leptos_aria_menu::MenuTriggerContext { is_open: open });
                 let disabled = self.props.is_disabled;
-                let bar = self.menubar.is_some();
                 let (trigger_class, content_class) = self.menubar.unwrap_or_else(|| (dropdown_menu_style().trigger().classes(),String::new()));
                 Effect::new(move |was_open: Option<bool>| {
                     let shown = open.get();
                     if let Some(root) = root.get() {
                         if shown {
+                            if was_open != Some(true) {
+                                return_focus.set_value(document().active_element().and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok()));
+                            }
                             if bar {
                                 // Base UI snaps the final popup position to a physical pixel.
                                 let root = root.clone();
@@ -307,30 +412,62 @@ impl DropdownMenuBuilder {
                                 let resize = window_event_listener(ev::resize, move |_| update());
                                 on_cleanup(move || resize.remove());
                             }
-                            if let Some(menu) = root.query_selector("[role=menu]").ok().flatten().and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = menu.focus(); }
+                            if let Some(menu) = popup.get().and_then(|p| p.query_selector("[role=menu]").ok().flatten()).and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = menu.focus(); }
                             let outside = window_event_listener(ev::pointerdown, move |event| {
                                 let target = event.target().and_then(|el| el.dyn_into::<web_sys::Node>().ok());
-                                if !root.contains(target.as_ref()) { open.set(false); }
+                                if !root.contains(target.as_ref()) && !popup.get_untracked().is_some_and(|p| p.contains(target.as_ref())) { open.set(false); }
                             });
                             on_cleanup(move || outside.remove());
-                        } else if was_open == Some(true) && document().active_element().is_some_and(|el| el.tag_name() == "BODY" || root.contains(Some(&el))) {
-                            if let Some(button) = anchor.get_untracked() { let _ = button.focus(); }
+                        } else if was_open == Some(true) {
+                            if let Some(anchor) = anchor.get_untracked() { let _ = anchor.remove_attribute("inert"); }
+                            if document().active_element().is_some_and(|el| el.tag_name() == "BODY" || root.contains(Some(&el))) {
+                                if let Some(button) = return_focus.get_value().or_else(|| anchor.get_untracked()) {
+                                    request_animation_frame(move || {
+                                        if !open.get_untracked() && document().active_element().is_some_and(|el| el.tag_name() == "BODY" || root.contains(Some(&el))) {
+                                            let options = web_sys::FocusOptions::new();
+                                            options.set_prevent_scroll(true);
+                                            // Aria's trigger press establishes a visible focus cue
+                                            // before the menu opens. External controllers keep
+                                            // their own native focus modality on restoration.
+                                            if !bar && anchor.get_untracked().is_some_and(|anchor| anchor.is_same_node(Some(&button))) {
+                                                options.set_focus_visible(true);
+                                            }
+                                            let _ = button.focus_with_options(&options);
+                                        }
+                                    });
+                                }
+                            }
                         }
                     }
                     shown
                 });
-                let trigger = html::button().r#type("button").node_ref(anchor)
-                    .role(bar.then_some("menuitem"))
-                    .attr("data-slot", if bar { "menubar-trigger" } else { "button" })
-                    .attr("data-variant", (!bar).then_some("outline"))
-                    .attr("data-size", (!bar).then_some("default"))
-                    .aria_haspopup("menu").aria_expanded(move || open.get().to_string())
-                    .disabled(move || disabled.get()).style("anchor-name: --menu-trigger").class(trigger_class)
-                    .on(ev::click, move |_| {
+                use leptos::tachys::html::{attribute::custom::custom_attribute as attr, node_ref::node_ref};
+                let trigger = if let Some(trigger) = self.trigger_root {
+                    trigger()
+                } else {
+                    html::button().r#type("button")
+                        .attr("data-variant", (!bar).then_some("outline"))
+                        .attr("data-size", (!bar).then_some("default"))
+                        .class(trigger_class)
+                        .child(self.trigger.map(|trigger| trigger()).unwrap_or_else(|| self.props.label.clone().into_any()))
+                        .into_any()
+                };
+                let trigger = trigger
+                    .add_any_attr(node_ref(anchor))
+                    .add_any_attr(attr("role", bar.then_some("menuitem")))
+                    .add_any_attr(attr("data-slot", if bar { "menubar-trigger" } else { "button" }))
+                    .add_any_attr(attr("aria-haspopup", "menu"))
+                    .add_any_attr(attr("aria-expanded", move || open.get().to_string()))
+                    .add_any_attr(attr("inert", move || (!bar && open.get()).then_some("")))
+                    .add_any_attr(attr("disabled", move || disabled.get().then_some("")))
+                    .add_any_attr(leptos::tachys::html::style::style(("anchor-name", "--menu-trigger")))
+                    .add_any_attr(ev::on(ev::click, move |event| {
+                        if event.default_prevented() || disabled.get_untracked() { return; }
                         collection.selected_or_none();
                         open.update(|v| *v = !*v);
-                    })
-                    .on(ev::keydown, move |e| {
+                    }))
+                    .add_any_attr(ev::on(ev::keydown, move |e| {
+                        if e.default_prevented() || disabled.get_untracked() { return; }
                         if matches!(e.key().as_str(), "ArrowDown" | "ArrowUp" | "Enter" | " ") {
                             e.prevent_default(); e.stop_propagation();
                             collection.0.with_value(|ctx| if let Some(ctx) = ctx {
@@ -338,11 +475,33 @@ impl DropdownMenuBuilder {
                             });
                             open.set(true);
                         }
-                    })
-                    .child(self.props.label.clone());
+                    }))
+                    .add_any_attr(ev::on(ev::pointerenter, move |event| {
+                        if !bar || event.pointer_type() == "touch" || disabled.get_untracked() { return; }
+                        if let Some(bar) = root.get_untracked().and_then(|root| root.closest("[role=menubar]").ok().flatten()) {
+                            if let Ok(Some(other)) = bar.query_selector("[data-slot=menubar-trigger][aria-expanded=true]") {
+                                if anchor.get_untracked().is_some_and(|anchor| !anchor.is_same_node(Some(&other))) {
+                                    if let Some(other) = other.dyn_ref::<web_sys::HtmlElement>() { other.click(); }
+                                    open.set(true);
+                                }
+                            }
+                        }
+                    }));
                 let mut menu = dropdown_menu_content().label(self.props.label);
                 menu.menubar = bar.then_some(content_class);
-                let panel = html::div().hidden(move || !open.get())
+                let panel = html::div().node_ref(popup).hidden(move || !open.get())
+                    .on(ev::keydown, move |event| {
+                        if !portaled || !bar || !matches!(event.key().as_str(), "ArrowLeft" | "ArrowRight") { return; }
+                        let Some(bar) = root.get_untracked().and_then(|root| root.closest("[role=menubar]").ok().flatten()) else { return };
+                        let Ok(nodes) = bar.query_selector_all("[data-slot=menubar-trigger]:not(:disabled)") else { return };
+                        let buttons = (0..nodes.length()).filter_map(|i| nodes.item(i)?.dyn_into::<web_sys::HtmlElement>().ok()).collect::<Vec<_>>();
+                        let Some(index) = buttons.iter().position(|button| anchor.get_untracked().is_some_and(|anchor| anchor.is_same_node(Some(button)))) else { return };
+                        let forward = (event.key() == "ArrowRight") != bar.matches(":dir(rtl)").unwrap_or(false);
+                        let next = if forward { (index + 1) % buttons.len() } else { (index + buttons.len() - 1) % buttons.len() };
+                        event.prevent_default(); event.stop_propagation();
+                        open.set(false);
+                        let _ = buttons[next].focus(); buttons[next].click();
+                    })
                     .class("fixed z-50 [position-anchor:--menu-trigger] [position-try-fallbacks:flip-block]")
                     .style(if bar {
                         concat!("inset-block-start:round(nearest,anchor(end) + 8px,var(--menu-pixel));",
@@ -350,7 +509,11 @@ impl DropdownMenuBuilder {
                             "inset-inline-end:round(nearest,anchor(end) + 4px,var(--menu-pixel));justify-self:stretch")
                     } else { "position-area:block-end span-inline-end;margin-top:4px;justify-self:start;min-width:anchor-size(width)" })
                     .child(menu.child(children()));
-                html::div().node_ref(root).class(move || format!("contents [anchor-scope:--menu-trigger] {}", class.get())).child((trigger,panel))
+                let underlay = move || (!bar && open.get()).then(|| {
+                    html::div().attr("aria-hidden", "true").class("fixed inset-0 z-40")
+                        .on(ev::pointerdown, move |event| { event.prevent_default(); open.set(false); })
+                });
+                html::div().node_ref(root).class(move || format!("contents [anchor-scope:--menu-trigger] {}", class.get())).child((trigger,underlay,panel))
             });
             leptos::tachys::reactive_graph::OwnedView::new_with_owner(content, owner)
         })

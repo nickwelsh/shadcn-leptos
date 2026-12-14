@@ -44,6 +44,10 @@ fn adding_later_preserves_source_and_icon_customizations() {
     .unwrap();
     ok(p, &["init", "--preset", "b1a0RuodW"]);
     assert!(!p.join("src/components").exists());
+    assert_eq!(
+        text(p, "assets/shadcn-leptos/LICENSE-shadcn-leptos"),
+        include_str!("../LICENSE")
+    );
     let css = text(p, "assets/app.css");
     assert!(css.contains("body { margin: 0; }") && css.contains("@source \"../src\";"));
     let config: Value = serde_json::from_str(&text(p, "components.json")).unwrap();
@@ -55,6 +59,10 @@ fn adding_later_preserves_source_and_icon_customizations() {
     assert!(!p.join("icons").exists());
     assert!(!p.join("src/components/ui/icons.rs").exists());
     assert!(!text(p, "Cargo.toml").contains("iconify"));
+    assert_eq!(
+        text(p, "src/components/ui/LICENSE-shadcn-leptos"),
+        include_str!("../LICENSE")
+    );
     let button = "src/components/ui/button.rs";
     let own = text(p, button) + "\n// my button\n";
     fs::write(p.join(button), &own).unwrap();
@@ -67,7 +75,7 @@ fn adding_later_preserves_source_and_icon_customizations() {
     assert_eq!(text(p, button), own);
     assert_eq!(text(p, icons), custom);
     assert_eq!(text(p, "src/components/ui/mod.rs"), mod_rs);
-    assert_eq!(fs::read_dir(p.join("icons/tabler")).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(p.join("icons/tabler")).unwrap().count(), 5);
 }
 
 #[test]
@@ -158,7 +166,7 @@ fn shared_dependencies_and_later_icon_roles_are_installed_once() {
     assert_eq!(icons.matches("const CHECKBOX_CHECK").count(), 1);
     assert!(!icons.contains("CAROUSEL_NEXT"));
     let files = fs::read_dir(p.join("icons/lucide")).unwrap().count();
-    assert_eq!(files, 3);
+    assert_eq!(files, 5);
 }
 
 #[test]

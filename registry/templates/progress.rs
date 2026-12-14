@@ -62,16 +62,25 @@ impl ProgressBuilder {
         self
     }
     pub fn render(self) -> impl IntoView {
-        let styles = progress_style();
+        let show_value = self.show_value;
+        let label = self.props.label.clone();
+        self.child(move |parts| {
+            (
+                label.map(|label| parts.label().child(label)),
+                show_value.then(|| parts.value()),
+                progress_track().child(parts.indicator()),
+            )
+        })
+    }
+
+    /// Compose the actual root contents. No automatic track or duplicate label is
+    /// inserted; the supplied parts share this root's reactive value and range.
+    pub fn child<V: IntoView + 'static>(
+        self,
+        children: impl FnOnce(ProgressParts) -> V,
+    ) -> impl IntoView {
         let props = self.props;
         let aria = use_progress_bar(&props, self.indeterminate.get_untracked());
-        let label = props.label.clone().map(|label| {
-            html::span()
-                .id(aria.aria_labelledby.clone())
-                .attr("data-slot", "progress-label")
-                .class(styles.label().classes())
-                .child(label)
-        });
         let min = aria.aria_value_min;
         let max = aria.aria_value_max;
         let value = props.value;
@@ -89,6 +98,12 @@ impl ProgressBuilder {
                     .unwrap_or_else(|| format!("{}%", percentage.get().round()))
             })
         });
+        let content = children(ProgressParts {
+            percentage,
+            indeterminate: self.indeterminate,
+            text,
+            label_id: aria.aria_labelledby.clone(),
+        });
         html::div()
             .id(aria.id)
             .attr("data-slot", "progress")
@@ -102,32 +117,63 @@ impl ProgressBuilder {
             })
             .attr("aria-valuetext", move || text.get())
             .class(move || progress_style().base().class(self.class.get()).classes())
-            .child((
-                label,
-                self.show_value.then(|| {
-                    html::span()
-                        .attr("data-slot", "progress-value")
-                        .class(styles.value().classes())
-                        .child(move || text.get())
-                }),
-                html::span()
-                    .attr("data-slot", "progress-track")
-                    .class(styles.track().classes())
-                    .child(
-                        html::span()
-                            .attr("data-slot", "progress-indicator")
-                            .class(styles.indicator().classes())
-                            .style(("width", move || {
-                                format!(
-                                    "{}%",
-                                    if self.indeterminate.get() {
-                                        100.0
-                                    } else {
-                                        percentage.get()
-                                    }
-                                )
-                            })),
-                    ),
-            ))
+            .child(content)
     }
+}
+
+/// Value state passed explicitly so nested progress roots cannot steal context.
+#[derive(Clone)]
+pub struct ProgressParts {
+    pub percentage: Signal<f64>,
+    pub indeterminate: Signal<bool>,
+    pub text: Signal<Option<String>>,
+    label_id: Option<String>,
+}
+impl ProgressParts {
+    pub fn label(&self) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute + use<>, ()> {
+        html::span()
+            .id(self.label_id.clone())
+            .attr("data-slot", "progress-label")
+            .class(progress_style().label().classes())
+    }
+    pub fn indicator(
+        &self,
+    ) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute + use<>, ()> {
+        let percentage = self.percentage;
+        let indeterminate = self.indeterminate;
+        html::span()
+            .attr("data-slot", "progress-indicator")
+            .class(progress_style().indicator().classes())
+            .style(("width", move || {
+                format!(
+                    "{}%",
+                    if indeterminate.get() {
+                        100.0
+                    } else {
+                        percentage.get()
+                    }
+                )
+            }))
+    }
+    pub fn value(&self) -> impl IntoView + use<> {
+        self.value_with(|text| text)
+    }
+    /// Render rich value content without changing the accessible value text.
+    /// The renderer is not called when the root is indeterminate.
+    pub fn value_with<V: IntoView + 'static, F: Fn(String) -> V + Send + Sync + 'static>(
+        &self,
+        renderer: F,
+    ) -> impl IntoView + use<V, F> {
+        let text = self.text;
+        html::span()
+            .attr("data-slot", "progress-value")
+            .class(progress_style().value().classes())
+            .child(move || text.get().map(&renderer))
+    }
+}
+
+pub fn progress_track() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    html::span()
+        .attr("data-slot", "progress-track")
+        .class(progress_style().track().classes())
 }

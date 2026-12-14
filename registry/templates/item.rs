@@ -63,6 +63,24 @@ pub fn item() -> ItemBuilder {
     }
 }
 impl ItemBuilder {
+    /// Use the same recipe on a real navigable link without an extra wrapper.
+    pub fn href(
+        self,
+        href: impl Into<String>,
+    ) -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+        html::a()
+            .href(href.into())
+            .attr("data-slot", "item")
+            .attr("data-variant", self.variant.as_str())
+            .attr("data-size", self.size.as_str())
+            .class(
+                item_style()
+                    .variant(self.variant)
+                    .size(self.size)
+                    .base()
+                    .classes(),
+            )
+    }
     pub fn variant(mut self, value: ItemVariant) -> Self {
         self.variant = value;
         self

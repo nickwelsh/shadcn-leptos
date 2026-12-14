@@ -1,7 +1,7 @@
 &[
     component!(
         "accordion",
-        &[aria("leptos_aria_accordion")],
+        &[aria("leptos_aria_accordion"), package("web-sys", "0.3", &["NodeList"])],
         &[],
         &["ACCORDION_EXPAND", "ACCORDION_COLLAPSE"]
     ),
@@ -18,7 +18,7 @@
     component!(
         "calendar",
         &[package("chrono", "0.4", &["clock","wasmbind"]), aria("leptos_aria_calendar"), aria("leptos_aria_date")],
-        &[],
+        &["select"],
         &["CALENDAR_PREVIOUS", "CALENDAR_NEXT"]
     ),
     component!("card", &[], &[], &[]),
@@ -35,7 +35,7 @@
     component!(
         "combobox",
         &[aria("leptos_aria_overlay")],
-        &[],
+        &["preview-portal"],
         &["COMBOBOX_REMOVE", "COMBOBOX_TRIGGER", "COMBOBOX_CHECK"]
     ),
     component!("command", &[], &["dialog"], &["COMMAND_SEARCH", "COMMAND_CHECK"]),
@@ -56,7 +56,7 @@
     component!("hover-card", &[package("web-sys", "0.3", &["ResizeObserver", "DomRect"])], &["preview-portal"], &[]),
     component!("input", &[], &[], &[]),
     component!("input-group", &[], &[], &[]),
-    component!("input-otp", &[aria("leptos_aria_text_field")], &[], &["INPUT_OTP_SEPARATOR"]),
+    component!("input-otp", &[aria("leptos_aria_text_field"), package("web-sys", "0.3", &["ClipboardEvent", "DataTransfer"])], &[], &["INPUT_OTP_SEPARATOR"]),
     component!("item", &[], &[], &[]),
     component!("kbd", &[], &[], &[]),
     component!("label", &[], &[], &[]),
@@ -65,38 +65,38 @@
     component!("message", &[], &[], &[]),
     component!(
         "message-scroller",
-        &[package("web-sys", "0.3", &["ResizeObserver"])],
+        &[package("web-sys", "0.3", &["ResizeObserver", "NodeList", "DomRect"])],
         &[],
         &["MESSAGE_SCROLLER_END"]
     ),
     component!("native-select", &[], &[], &["NATIVE_SELECT_TRIGGER"]),
-    component!("navigation-menu", &[aria("leptos_aria_overlay")], &[], &["NAVIGATION_MENU_EXPAND"]),
+    component!("navigation-menu", &[aria("leptos_aria_overlay")], &["preview-portal"], &["NAVIGATION_MENU_EXPAND"]),
     component!("pagination", &[aria("leptos_aria_pagination")], &["button"], &["CAROUSEL_PREVIOUS", "CAROUSEL_NEXT", "BREADCRUMB_MORE"]),
-    component!("popover", &[aria("leptos_aria_overlay")], &[], &[]),
+    component!("popover", &[aria("leptos_aria_overlay")], &["preview-portal"], &[]),
     component!("progress", &[aria("leptos_aria_progress")], &[], &[]),
     component!("questionnaire", &[], &[], &["CHECKBOX_CHECK"]),
     component!("radio-group", &[aria("leptos_aria_radio")], &[], &[]),
     component!("resizable", &[package("web-sys", "0.3", &["DomRect"])], &[], &[]),
-    component!("scroll-area", &[aria("leptos_aria_primitives")], &[], &[]),
+    component!("scroll-area", &[aria("leptos_aria_primitives"), package("web-sys", "0.3", &["ResizeObserver", "DomRect", "CssStyleDeclaration"])], &[], &[]),
     component!(
         "select",
         &[aria("leptos_aria_list_box"), aria("leptos_aria_overlay"), aria("leptos_aria_selection")],
-        &[],
-        &["SELECT_ITEM_CHECK", "SELECT_TRIGGER"]
+        &["preview-portal"],
+        &["SELECT_ITEM_CHECK", "SELECT_TRIGGER", "COMMAND_SEARCH", "ACCORDION_COLLAPSE", "ACCORDION_EXPAND"]
     ),
     component!("separator", &[], &[], &[]),
     component!("sheet", &[], &["dialog"], &[]),
-    component!("sidebar", &[aria("leptos_aria_utils")], &["sheet"], &["SIDEBAR_TOGGLE"]),
+    component!("sidebar", &[aria("leptos_aria_utils"), package("web-sys", "0.3", &["HtmlDocument"])], &["sheet", "tooltip"], &["SIDEBAR_TOGGLE"]),
     component!("skeleton", &[], &[], &[]),
     component!("slider", &[aria("leptos_aria_slider"), package("web-sys", "0.3", &["DomRect", "NodeList"])], &[], &[]),
-    component!("sonner", &[], &["toast"], &[]),
+    component!("sonner", &[], &["toast"], &["SONNER_SUCCESS", "SONNER_ERROR", "SONNER_INFO", "SONNER_WARNING", "SONNER_LOADING"]),
     component!("spinner", &[], &[], &["SPINNER"]),
     component!("switch", &[aria("leptos_aria_toggle")], &[], &[]),
-    component!("table", &[], &[], &[]),
+    component!("table", &[package("web-sys", "0.3", &["NodeList", "MutationObserver", "MutationObserverInit"])], &[], &[]),
     component!("tabs", &[aria("leptos_aria_tabs")], &[], &[]),
     component!("textarea", &[], &[], &[]),
-    component!("toast", &[aria("leptos_aria_toast"), package("web-sys", "0.3", &["CssStyleDeclaration", "DomRect"])], &[], &["TOAST_CLOSE"]),
-    component!("toggle", &[aria("leptos_aria_toggle")], &[], &[]),
+    component!("toast", &[aria("leptos_aria_toast"), package("web-sys", "0.3", &["CssStyleDeclaration", "DomRect", "Performance"])], &[], &["TOAST_CLOSE"]),
+    component!("toggle", &[aria("leptos_aria_toggle"), aria("leptos_aria_button"), aria("leptos_aria_interactions")], &[], &[]),
     component!("toggle-group", &[aria("leptos_aria_toggle")], &[], &[]),
     component!("tooltip", &[package("web-sys", "0.3", &["DomRect"])], &["preview-portal"], &[]),
     component!("trace", &[], &["collapsible"], &["TRACE_EXPAND"]),

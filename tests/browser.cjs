@@ -66,8 +66,15 @@ async function main(app, wasm, rendered) {
     await page.getByRole("option", {name: "Apple"}).click();
     assert.equal(await select.textContent(), "Apple");
     await select.click();
-    await page.getByRole("button", {name: "Pressed 1"}).click();
+    // The modal underlay owns an outside press, so click its coordinates
+    // rather than asking Playwright to click through it to the covered button.
+    const outside = await page.getByRole("button", {name: "Pressed 1"}).boundingBox();
+    assert.ok(outside);
+    await page.mouse.click(outside.x+outside.width/2, outside.y+outside.height/2);
     await list.waitFor({state: "detached"});
+    assert.equal(await page.getByRole("button", {name: "Pressed 1"}).count(), 1);
+    await page.getByRole("button", {name: "Pressed 1"}).click();
+    await page.getByRole("button", {name: "Pressed 2"}).waitFor();
     const background = () => page.locator("body").evaluate(el => getComputedStyle(el).backgroundColor);
     const light = await background();
     await page.evaluate(() => document.documentElement.classList.add("dark"));
@@ -109,7 +116,19 @@ async function main(app, wasm, rendered) {
     await page.keyboard.press("Escape");
     const contextTarget=page.getByLabel("Context actions",{exact:true}).filter({hasText:"Menu target"});
     await contextTarget.press("Shift+F10");
-    await page.getByRole("menuitem",{name:"Cut",exact:true}).click();
+    const cut=page.getByRole("menuitem",{name:"Cut",exact:true});
+    await cut.waitFor();
+    await page.keyboard.press("ArrowDown");
+    await cut.and(page.locator(":focus")).waitFor();
+    await page.keyboard.press("Enter");
+    await cut.waitFor({state:"hidden"});
+    await contextTarget.click({button:"right"});
+    await cut.waitFor();
+    await page.keyboard.press("ArrowDown");
+    await cut.and(page.locator(":focus")).waitFor();
+    await page.keyboard.press("Escape");
+    await cut.waitFor({state:"hidden"});
+    assert.ok(await contextTarget.evaluate(el=>el===document.activeElement));
     await page.getByRole("button",{name:"Next slide"}).click();
     assert.ok(await page.getByRole("button",{name:"Next slide"}).isDisabled());
     await page.getByRole("button",{name:"Previous slide"}).click();
@@ -126,9 +145,9 @@ async function main(app, wasm, rendered) {
     await page.getByRole("button",{name:"Submit",exact:true}).click();
     assert.equal(await page.locator("#catalog-result").textContent(),"Atlas");
     await page.getByRole("button",{name:"Name",exact:true}).click();
-    await page.getByRole("cell",{name:"Ada"}).waitFor();
+    await page.getByRole("gridcell",{name:"Ada"}).waitFor();
     await page.getByRole("searchbox",{name:"Filter People"}).fill("Paris");
-    await page.getByRole("cell",{name:"Zoe"}).waitFor();
+    await page.getByRole("gridcell",{name:"Zoe"}).waitFor();
     const city=page.getByRole("combobox",{name:"City",exact:true});
     await city.fill("los");
     await city.press("Enter");
@@ -147,7 +166,7 @@ async function main(app, wasm, rendered) {
     assert.notEqual(await page.locator("input[name=date]").getAttribute("value"), "2026-06-01");
     const calendar=page.getByRole("grid",{name:"June 2026"});
     await calendar.getByRole("columnheader",{name:"Week number"}).waitFor();
-    await calendar.getByRole("gridcell",{name:"2026-06-01",exact:true}).press("ArrowRight");
+    await calendar.getByRole("gridcell",{name:"2026-06-01",exact:true}).locator("[tabindex]").press("ArrowRight");
     await page.keyboard.press("Enter");
     assert.equal(await calendar.getByRole("gridcell",{selected:true}).getAttribute("aria-label"),"2026-06-01");
     await page.keyboard.press("ArrowRight");

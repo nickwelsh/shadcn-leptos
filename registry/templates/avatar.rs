@@ -54,6 +54,28 @@ pub fn avatar_fallback() -> html::HtmlElement<html::Div, impl leptos::attr::Attr
         .class(avatar_style().fallback().classes())
 }
 
+/// Delay fallback visibility from mount. The image peer rules still suppress it
+/// after a successful load and while an image is loading.
+pub fn avatar_fallback_delayed(
+    delay: std::time::Duration,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let ready = RwSignal::new(delay.is_zero());
+    Effect::new(move |_| {
+        if !delay.is_zero() {
+            set_timeout(
+                move || {
+                    ready.try_set(true);
+                },
+                delay,
+            );
+        }
+    });
+    avatar_fallback().style((
+        "visibility",
+        move || if ready.get() { "" } else { "hidden" },
+    ))
+}
+
 pub fn avatar_badge() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
     html::span()
         .attr("data-slot", "avatar-badge")

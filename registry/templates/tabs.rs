@@ -24,6 +24,7 @@ tv! {
 }
 
 pub use tabs_style::{Orientation as TabsOrientation, Variant as TabsVariant};
+
 pub struct TabBuilder {
     key: String,
     label: String,
@@ -48,32 +49,60 @@ impl TabBuilder {
     pub fn child(self, child: impl IntoView + Clone + 'static) -> TabItem {
         self.children(move || child.clone())
     }
-    pub fn children<V: IntoView + 'static>(self, child: impl Fn() -> V + Send + 'static) -> TabItem {
+    pub fn children<V: IntoView + 'static>(
+        self,
+        child: impl Fn() -> V + Send + 'static,
+    ) -> TabItem {
         TabItem {
             tab: self,
             content: Box::new(move || child().into_any()),
         }
     }
 }
+
 pub struct TabsBuilder {
     id: String,
     label: String,
     initial: Option<String>,
+    value: Option<Signal<Option<String>>>,
+    on_change: Option<Callback<Option<String>>>,
     variant: TabsVariant,
     orientation: TabsOrientation,
+    manual: bool,
+    keep_mounted: bool,
 }
 pub fn tabs(id: impl Into<String>, label: impl Into<String>) -> TabsBuilder {
     TabsBuilder {
         id: id.into(),
         label: label.into(),
         initial: None,
+        value: None,
+        on_change: None,
         variant: TabsVariant::Default,
         orientation: TabsOrientation::Horizontal,
+        manual: false,
+        keep_mounted: false,
     }
 }
 impl TabsBuilder {
     pub fn default_value(mut self, key: impl Into<String>) -> Self {
         self.initial = Some(key.into());
+        self
+    }
+    pub fn value(mut self, value: impl Into<Signal<Option<String>>>) -> Self {
+        self.value = Some(value.into());
+        self
+    }
+    pub fn on_change(mut self, change: impl Fn(Option<String>) + Send + Sync + 'static) -> Self {
+        self.on_change = Some(Callback::new(change));
+        self
+    }
+    pub fn manual_activation(mut self, manual: bool) -> Self {
+        self.manual = manual;
+        self
+    }
+    pub fn keep_mounted(mut self, keep: bool) -> Self {
+        self.keep_mounted = keep;
         self
     }
     pub fn variant(mut self, variant: TabsVariant) -> Self {
@@ -85,108 +114,285 @@ impl TabsBuilder {
         self
     }
     pub fn items(self, items: impl IntoIterator<Item = TabItem>) -> impl IntoView {
-        use leptos::attr::custom::custom_attribute as attr;
-        use leptos_aria_tabs::{
-            Tab, TabPanel, TabPanelProps, TabProps, Tabs, TabsContext, TabsProps,
-        };
         let items: Vec<_> = items.into_iter().collect();
-        let selected = self.initial.or_else(|| {
-            items
-                .iter()
-                .find(|i| !i.tab.disabled.get_untracked())
-                .map(|i| i.tab.key.clone())
-        });
-        let (triggers, panels): (Vec<_>, Vec<_>) = items
-            .into_iter()
-            .map(|i| {
-                let key = format!("{}-{}", self.id, i.tab.key);
-                ((key.clone(), i.tab.label, i.tab.disabled), (key, i.content))
-            })
-            .unzip();
-        let owner = Owner::new();
-        let tree = owner.with(|| {
-            // The primitive provides the selection context to both lists of children.
-            // Its tablist contains only tabs. Panels are siblings in the same owner.
-            let styles = tabs_style().variant(self.variant);
-            let props = TabsProps::builder()
-                .class(styles.list().classes())
-                .children(Children::to_children(move || {
-                    triggers
-                        .into_iter()
-                        .map(|(key, label, disabled)| {
-                            let context = expect_context::<TabsContext>();
-                            let selected_key = key.clone();
-                            Tab(TabProps::builder()
-                                .key(key)
-                                .is_disabled(disabled)
-                                .class(tabs_style().trigger().classes())
-                                .children(Children::to_children(move || label))
-                                .build())
-                            .add_any_attr(attr("data-slot", "tabs-trigger"))
-                            .add_any_attr(attr("data-selected", move || context.is_selected(&selected_key).then_some("true")))
-                            .add_any_attr(attr("data-disabled", move || disabled.get().then_some("true")))
-                        })
-                        .collect_view()
-                }))
-                .build();
-            let list = Tabs(TabsProps {
-                default_selected_key: selected.map(|k| format!("{}-{k}", self.id)),
-                ..props
-            })
-            .add_any_attr(leptos::attr::aria_label(self.label))
-            .add_any_attr(leptos::attr::aria_orientation(self.orientation.as_str()))
-            .add_any_attr(attr("data-orientation", self.orientation.as_str()))
-            .add_any_attr(leptos::ev::on(leptos::ev::capture(leptos::ev::keydown), move |e| {
-                // The primitive accepts both vertical and horizontal arrows. In a
-                // horizontal list Up/Down should leave selection alone and scroll.
-                if self.orientation == TabsOrientation::Horizontal && matches!(e.key().as_str(), "ArrowUp" | "ArrowDown") {
-                    e.stop_propagation();
-                }
-            }))
-            .add_any_attr(leptos::attr::custom::custom_attribute(
-                "data-slot",
-                "tabs-list",
-            ))
-            .add_any_attr(leptos::attr::custom::custom_attribute(
-                "data-variant",
-                self.variant.as_str(),
-            ));
-            let panels = panels
+        self.children(move || {
+            let (triggers, panels): (Vec<_>, Vec<_>) = items
                 .into_iter()
-                .map(|(key, content)| {
-                    let context = expect_context::<TabsContext>();
-                    let selected = Memo::new({
-                        let key = key.clone();
-                        move |_| context.is_selected(&key)
-                    });
-                    move || selected.get().then(|| {
-                        let panel = NodeRef::<html::Div>::new();
-                        let child = content();
-                        TabPanel(
-                            TabPanelProps::builder()
-                                .key(key.clone())
-                                .class(tabs_style().content().classes())
-                                .children(Children::to_children(move || child))
-                                .build(),
-                        )
-                        .add_any_attr(leptos::tachys::html::node_ref::node_ref(panel))
-                        .add_any_attr(leptos::attr::tabindex(move || {
-                            let has_tabbable = panel.get().is_some_and(|el| el.query_selector(
-                                ":is(a[href],button,input,select,textarea,[tabindex]):not(:disabled,[tabindex='-1'],[hidden],input[type=hidden])"
-                            ).ok().flatten().is_some());
-                            (!has_tabbable).then_some("0")
-                        }))
-                        .add_any_attr(attr("data-slot", "tabs-content"))
-                    })
+                .map(|item| {
+                    (
+                        tabs_trigger(item.tab.key.clone())
+                            .disabled(item.tab.disabled)
+                            .child(item.tab.label),
+                        tabs_content(item.tab.key).children(item.content),
+                    )
                 })
-                .collect_view();
+                .unzip();
+            (tabs_list().child(triggers), panels)
+        })
+    }
+    /// Build a root with independently placed lists, rich triggers and panels.
+    pub fn children<V: IntoView + 'static>(
+        self,
+        children: impl FnOnce() -> V + Send + 'static,
+    ) -> impl IntoView {
+        scoped(move || {
+            let local = RwSignal::new(self.initial);
+            let selected = self.value.unwrap_or_else(|| local.into());
+            let context = TabsContext {
+                id: StoredValue::new(self.id.clone()),
+                label: StoredValue::new(self.label),
+                selected,
+                local: self.value.is_none().then_some(local),
+                change: Callback::new(move |next: Option<String>| {
+                    if selected.get_untracked() == next {
+                        return;
+                    }
+                    if self.value.is_none() {
+                        local.set(next.clone());
+                    }
+                    if let Some(change) = self.on_change {
+                        change.run(next);
+                    }
+                }),
+                entries: RwSignal::new(Vec::new()),
+                focus: RwSignal::new(None),
+                variant: self.variant,
+                orientation: self.orientation,
+                manual: self.manual,
+                keep_mounted: self.keep_mounted,
+            };
+            provide_context(context);
             html::div()
                 .id(self.id)
                 .attr("data-slot", "tabs")
                 .attr("data-orientation", self.orientation.as_str())
-                .class(styles.base().classes())
-                .child((list, panels))
-        });
-        leptos::tachys::reactive_graph::OwnedView::new_with_owner(tree, owner)
+                .class(tabs_style().base().classes())
+                .child(children())
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct TabsContext {
+    id: StoredValue<String>,
+    label: StoredValue<String>,
+    selected: Signal<Option<String>>,
+    local: Option<RwSignal<Option<String>>>,
+    change: Callback<Option<String>>,
+    entries: RwSignal<Vec<(String, Signal<bool>)>>,
+    focus: RwSignal<Option<String>>,
+    variant: TabsVariant,
+    orientation: TabsOrientation,
+    manual: bool,
+    keep_mounted: bool,
+}
+impl TabsContext {
+    fn tab_id(self, key: &str) -> String {
+        self.id
+            .with_value(|id| format!("leptos-aria-tab-{id}-{key}"))
+    }
+    fn panel_id(self, key: &str) -> String {
+        self.id
+            .with_value(|id| format!("leptos-aria-tab-panel-{id}-{key}"))
+    }
+}
+fn scoped<V: IntoView + 'static>(render: impl FnOnce() -> V + Send + 'static) -> impl IntoView {
+    Unsuspend::new(move || {
+        let owner = Owner::new();
+        let view = owner.with(render);
+        leptos::tachys::reactive_graph::OwnedView::new_with_owner(view, owner)
+    })
+}
+
+pub struct TabsList;
+pub fn tabs_list() -> TabsList {
+    TabsList
+}
+impl TabsList {
+    pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
+        scoped(move || {
+            let context = expect_context::<TabsContext>();
+            html::div()
+                .role("tablist")
+                .aria_label(context.label.get_value())
+                .aria_orientation(context.orientation.as_str())
+                .attr("data-slot", "tabs-list")
+                .attr("data-orientation", context.orientation.as_str())
+                .attr("data-variant", context.variant.as_str())
+                .class(tabs_style().variant(context.variant).list().classes())
+                .on(leptos::ev::keydown, move |e| {
+                    use leptos::wasm_bindgen::JsCast;
+                    let Some(active) = e
+                        .target()
+                        .and_then(|n| n.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+                    else {
+                        return;
+                    };
+                    let keys: Vec<_> = context.entries.with_untracked(|entries| {
+                        entries
+                            .iter()
+                            .filter(|(_, disabled)| !disabled.get_untracked())
+                            .map(|(key, _)| key.clone())
+                            .collect()
+                    });
+                    let Some(i) = keys
+                        .iter()
+                        .position(|key| context.tab_id(key) == active.id())
+                    else {
+                        return;
+                    };
+                    let vertical = context.orientation == TabsOrientation::Vertical;
+                    let rtl = active.matches(":dir(rtl)").unwrap_or(false);
+                    let next = match e.key().as_str() {
+                        "Home" => 0,
+                        "End" => keys.len() - 1,
+                        "ArrowDown" if vertical => (i + 1) % keys.len(),
+                        "ArrowUp" if vertical => (i + keys.len() - 1) % keys.len(),
+                        "ArrowRight" | "ArrowLeft" if !vertical => {
+                            if (e.key() == "ArrowRight") != rtl {
+                                (i + 1) % keys.len()
+                            } else {
+                                (i + keys.len() - 1) % keys.len()
+                            }
+                        }
+                        _ => return,
+                    };
+                    e.prevent_default();
+                    e.stop_propagation();
+                    let key = keys[next].clone();
+                    context.focus.set(Some(key.clone()));
+                    if !context.manual {
+                        context.change.run(Some(key.clone()));
+                    }
+                    if let Some(tab) = document()
+                        .get_element_by_id(&context.tab_id(&key))
+                        .and_then(|n| n.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+                    {
+                        let _ = tab.focus();
+                    }
+                })
+                .child(child)
+        })
+    }
+}
+
+pub struct TabsTrigger {
+    key: String,
+    disabled: Signal<bool>,
+}
+pub fn tabs_trigger(key: impl Into<String>) -> TabsTrigger {
+    TabsTrigger {
+        key: key.into(),
+        disabled: false.into(),
+    }
+}
+impl TabsTrigger {
+    pub fn disabled(mut self, disabled: impl Into<Signal<bool>>) -> Self {
+        self.disabled = disabled.into();
+        self
+    }
+    pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
+        scoped(move || {
+            let context = expect_context::<TabsContext>();
+            context
+                .entries
+                .update(|entries| entries.push((self.key.clone(), self.disabled)));
+            if let Some(local) = context.local {
+                if local.get_untracked().is_none() && !self.disabled.get_untracked() {
+                    local.set(Some(self.key.clone()));
+                }
+            }
+            let key = StoredValue::new(self.key);
+            let selected = move || {
+                context
+                    .selected
+                    .with(|selected| selected.as_ref() == Some(&key.get_value()))
+            };
+            let focused = RwSignal::new(false);
+            html::button()
+                .r#type("button")
+                .role("tab")
+                .id(context.tab_id(&key.get_value()))
+                .aria_controls(context.panel_id(&key.get_value()))
+                .aria_selected(move || selected().to_string())
+                .aria_disabled(move || self.disabled.get().to_string())
+                .disabled(move || self.disabled.get())
+                .attr("data-slot", "tabs-trigger")
+                .attr("data-selected", move || selected().then_some("true"))
+                .attr("data-disabled", move || {
+                    self.disabled.get().then_some("true")
+                })
+                .attr("data-focused", move || focused.get().to_string())
+                .tabindex(move || {
+                    if !self.disabled.get()
+                        && context
+                            .focus
+                            .get()
+                            .or_else(|| context.selected.get())
+                            .as_ref()
+                            == Some(&key.get_value())
+                    {
+                        0
+                    } else {
+                        -1
+                    }
+                })
+                .class(tabs_style().trigger().classes())
+                .on(leptos::ev::focus, move |_| {
+                    focused.set(true);
+                    context.focus.set(Some(key.get_value()));
+                })
+                .on(leptos::ev::blur, move |_| focused.set(false))
+                .on(leptos::ev::click, move |_| {
+                    if !self.disabled.get_untracked() {
+                        context.change.run(Some(key.get_value()));
+                        use leptos::wasm_bindgen::JsCast;
+                        if let Some(tab) = document()
+                            .get_element_by_id(&context.tab_id(&key.get_value()))
+                            .and_then(|n| n.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+                        {
+                            let _ = tab.focus();
+                        }
+                    }
+                })
+                .child(child)
+        })
+    }
+}
+
+pub struct TabsContent {
+    key: String,
+}
+pub fn tabs_content(key: impl Into<String>) -> TabsContent {
+    TabsContent { key: key.into() }
+}
+impl TabsContent {
+    pub fn child(self, child: impl IntoView + Clone + 'static) -> impl IntoView {
+        self.children(move || child.clone())
+    }
+    pub fn children<V: IntoView + 'static>(
+        self,
+        children: impl Fn() -> V + Send + 'static,
+    ) -> impl IntoView {
+        scoped(move || {
+            let context = expect_context::<TabsContext>();
+            let key = StoredValue::new(self.key);
+            let selected = Memo::new(move |_| {
+                context
+                    .selected
+                    .with(|selected| selected.as_ref() == Some(&key.get_value()))
+            });
+            let render = move || {
+                let panel = NodeRef::<html::Div>::new();
+                html::div().node_ref(panel).id(context.panel_id(&key.get_value())).role("tabpanel")
+                    .aria_labelledby(context.tab_id(&key.get_value()))
+                    .attr("data-slot", "tabs-content").attr("hidden", move || (!selected.get()).then_some(""))
+                    .tabindex(move || {
+                        let has_tabbable = panel.get().is_some_and(|el| el.query_selector(":is(a[href],button,input,select,textarea,[tabindex]):not(:disabled,[tabindex='-1'],[hidden],input[type=hidden])").ok().flatten().is_some());
+                        (!has_tabbable).then_some("0")
+                    }).class(tabs_style().content().classes()).child(children())
+            };
+            move || (context.keep_mounted || selected.get()).then(&render)
+        })
     }
 }

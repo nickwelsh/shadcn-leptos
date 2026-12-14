@@ -28,11 +28,195 @@ pub enum ScrollEdge {
     End,
 }
 
+#[derive(Clone, Copy)]
+pub struct MessageScrollController {
+    viewport: NodeRef<html::Div>,
+    content: NodeRef<html::Div>,
+    pub at_start: RwSignal<bool>,
+    pub at_end: RwSignal<bool>,
+    pub scrollable: RwSignal<bool>,
+    pub visible_message_ids: RwSignal<Vec<String>>,
+    pub current_anchor_id: RwSignal<Option<String>>,
+}
+#[derive(Clone, Copy, Default)]
+pub enum MessageScrollAlign {
+    Start,
+    Center,
+    End,
+    #[default]
+    Nearest,
+}
+impl Default for MessageScrollController {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+impl MessageScrollController {
+    pub fn new() -> Self {
+        Self {
+            viewport: NodeRef::new(),
+            content: NodeRef::new(),
+            at_start: RwSignal::new(true),
+            at_end: RwSignal::new(true),
+            scrollable: RwSignal::new(false),
+            visible_message_ids: RwSignal::new(Vec::new()),
+            current_anchor_id: RwSignal::new(None),
+        }
+    }
+    pub fn sync(self) {
+        if let Some(el) = self.viewport.get_untracked() {
+            self.at_start.set(el.scroll_top() <= 8);
+            self.at_end
+                .set(el.scroll_height() - el.client_height() - el.scroll_top() <= 8);
+            self.scrollable.set(el.scroll_height() > el.client_height());
+            let viewport = el.get_bounding_client_rect();
+            let mut visible = Vec::new();
+            let mut anchor = None;
+            if let Ok(messages) = el.query_selector_all("[data-message-id]") {
+                use leptos::wasm_bindgen::JsCast;
+                for index in 0..messages.length() {
+                    let Some(message) = messages
+                        .item(index)
+                        .and_then(|n| n.dyn_into::<leptos::web_sys::Element>().ok())
+                    else {
+                        continue;
+                    };
+                    let rect = message.get_bounding_client_rect();
+                    if rect.bottom() > viewport.top() && rect.top() < viewport.bottom() {
+                        if let Some(id) = message.get_attribute("data-message-id") {
+                            if message.get_attribute("data-scroll-anchor").as_deref()
+                                == Some("true")
+                            {
+                                anchor = Some(id.clone());
+                            }
+                            visible.push(id);
+                        }
+                    }
+                }
+            }
+            self.visible_message_ids.set(visible);
+            self.current_anchor_id.set(anchor);
+        }
+    }
+    pub fn scroll_to(self, edge: ScrollEdge) {
+        if let Some(el) = self.viewport.get_untracked() {
+            el.set_scroll_top(if edge == ScrollEdge::End {
+                el.scroll_height()
+            } else {
+                0
+            });
+            self.sync();
+        }
+    }
+    pub fn button_visible(self, edge: ScrollEdge) -> Signal<bool> {
+        Signal::derive(move || {
+            self.scrollable.get()
+                && if edge == ScrollEdge::Start {
+                    !self.at_start.get()
+                } else {
+                    !self.at_end.get()
+                }
+        })
+    }
+    pub fn scroll_to_message(self, id: &str, align: MessageScrollAlign) -> bool {
+        use leptos::wasm_bindgen::JsCast;
+        let Some(el) = self.viewport.get_untracked() else {
+            return false;
+        };
+        let Ok(messages) = el.query_selector_all("[data-message-id]") else {
+            return false;
+        };
+        for index in 0..messages.length() {
+            let Some(message) = messages
+                .item(index)
+                .and_then(|n| n.dyn_into::<leptos::web_sys::Element>().ok())
+            else {
+                continue;
+            };
+            if message.get_attribute("data-message-id").as_deref() != Some(id) {
+                continue;
+            }
+            let viewport = el.get_bounding_client_rect();
+            let rect = message.get_bounding_client_rect();
+            let offset = match align {
+                MessageScrollAlign::Start => rect.top() - viewport.top(),
+                MessageScrollAlign::Center => {
+                    rect.top() - viewport.top() - (viewport.height() - rect.height()) / 2.
+                }
+                MessageScrollAlign::End => rect.bottom() - viewport.bottom(),
+                MessageScrollAlign::Nearest if rect.top() < viewport.top() => {
+                    rect.top() - viewport.top()
+                }
+                MessageScrollAlign::Nearest if rect.bottom() > viewport.bottom() => {
+                    rect.bottom() - viewport.bottom()
+                }
+                MessageScrollAlign::Nearest => 0.,
+            };
+            el.set_scroll_top(el.scroll_top() + (offset.round() as i32));
+            self.sync();
+            return true;
+        }
+        false
+    }
+}
+pub fn message_scroller_message(
+    id: impl Into<String>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_scroller_item().attr("data-message-id", id.into())
+}
+pub fn message_scroller_content(
+    controller: MessageScrollController,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    html::div()
+        .node_ref(controller.content)
+        .attr("data-slot", "message-scroller-content")
+        .attr("role", "log")
+        .attr("aria-relevant", "additions")
+        .class(message_scroller_style().content().classes())
+}
+pub fn message_scroller_button(
+    controller: MessageScrollController,
+    edge: ScrollEdge,
+) -> impl IntoView {
+    let active = controller.button_visible(edge);
+    html::button()
+        .attr("type", "button")
+        .attr("data-slot", "message-scroller-button")
+        .attr(
+            "data-direction",
+            if edge == ScrollEdge::Start {
+                "start"
+            } else {
+                "end"
+            },
+        )
+        .attr("data-size", "icon-sm")
+        .attr("data-variant", "secondary")
+        .attr(
+            "aria-label",
+            if edge == ScrollEdge::Start {
+                "Scroll to start"
+            } else {
+                "Scroll to end"
+            },
+        )
+        .attr("inert", move || (!active.get()).then_some(""))
+        .attr("data-active", move || active.get().to_string())
+        .attr("tabindex", move || (!active.get()).then_some("-1"))
+        .class(message_scroller_style().button().classes())
+        .on(leptos::ev::click, move |_| controller.scroll_to(edge))
+        .child(icon(MESSAGE_SCROLLER_END, String::new()))
+}
+
 pub struct MessageScrollerBuilder {
     label: String,
     initial_position: ScrollEdge,
     direction: ScrollEdge,
     auto_scroll: bool,
+    controller: Option<MessageScrollController>,
+    viewport_only: bool,
+    show_button: bool,
+    composed_content: bool,
 }
 pub fn message_scroller(label: impl Into<String>) -> MessageScrollerBuilder {
     MessageScrollerBuilder {
@@ -40,9 +224,33 @@ pub fn message_scroller(label: impl Into<String>) -> MessageScrollerBuilder {
         initial_position: ScrollEdge::End,
         direction: ScrollEdge::End,
         auto_scroll: true,
+        controller: None,
+        viewport_only: false,
+        show_button: true,
+        composed_content: false,
     }
 }
 impl MessageScrollerBuilder {
+    pub fn controller(mut self, controller: MessageScrollController) -> Self {
+        self.controller = Some(controller);
+        self
+    }
+    pub fn show_button(mut self, show: bool) -> Self {
+        self.show_button = show;
+        self
+    }
+    /// Return only the viewport; place a controller-driven button anywhere else.
+    pub fn viewport(mut self, content: impl IntoView + 'static) -> impl IntoView {
+        self.viewport_only = true;
+        self.child(content)
+    }
+    /// A standalone viewport accepting a separately configured
+    /// `message_scroller_content(controller)` without another content wrapper.
+    pub fn parts(mut self, content: impl IntoView + 'static) -> impl IntoView {
+        self.viewport_only = true;
+        self.composed_content = true;
+        self.child(content)
+    }
     pub fn default_scroll_position(mut self, edge: ScrollEdge) -> Self {
         self.initial_position = edge;
         self
@@ -56,26 +264,13 @@ impl MessageScrollerBuilder {
         self
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
-        let node = NodeRef::<html::Div>::new();
-        let content = NodeRef::<html::Div>::new();
-        let at_end = RwSignal::new(true);
-        let at_start = RwSignal::new(true);
-        let sync = move || {
-            if let Some(el) = node.get_untracked() {
-                at_end.set(el.scroll_height() - el.client_height() - el.scroll_top() <= 8);
-                at_start.set(el.scroll_top() <= 8);
-            }
-        };
-        let scroll = move |edge| {
-            if let Some(el) = node.get_untracked() {
-                el.set_scroll_top(if edge == ScrollEdge::End {
-                    el.scroll_height()
-                } else {
-                    0
-                });
-                sync();
-            }
-        };
+        let controller = self.controller.unwrap_or_default();
+        let node = controller.viewport;
+        let content = controller.content;
+        let at_end = controller.at_end;
+        let at_start = controller.at_start;
+        let sync = move || controller.sync();
+        let scroll = move |edge| controller.scroll_to(edge);
         Effect::new(move |_| {
             let Some(inner) = content.get() else { return };
             let Some(viewport) = node.get() else { return };
@@ -105,15 +300,18 @@ impl MessageScrollerBuilder {
             .attr("aria-label", self.label)
             .class(message_scroller_style().viewport().classes())
             .on(leptos::ev::scroll, move |_| sync())
-            .child(
+            .child(if self.composed_content {
+                child.into_any()
+            } else {
                 html::div()
                     .node_ref(content)
                     .attr("data-slot", "message-scroller-content")
                     .attr("role", "log")
                     .attr("aria-relevant", "additions")
                     .class(message_scroller_style().content().classes())
-                    .child(child),
-            );
+                    .child(child)
+                    .into_any()
+            });
         let start = self.direction == ScrollEdge::Start;
         let active = move || {
             if start {
@@ -142,9 +340,13 @@ impl MessageScrollerBuilder {
             .class(message_scroller_style().button().classes())
             .on(leptos::ev::click, move |_| scroll(self.direction))
             .child(icon(MESSAGE_SCROLLER_END, String::new()));
+        if self.viewport_only {
+            return viewport.into_any();
+        }
         html::div()
             .attr("data-slot", "message-scroller")
             .class(message_scroller_style().base().classes())
-            .child((viewport, button))
+            .child((viewport, self.show_button.then_some(button)))
+            .into_any()
     }
 }

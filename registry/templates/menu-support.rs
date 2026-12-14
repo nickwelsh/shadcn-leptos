@@ -40,9 +40,12 @@ pub(super) fn menu(mut props: MenuProps) -> impl IntoView {
     let actions = CheckedActions(StoredValue::new(HashMap::new()));
     provide_context(actions);
     let slot = use_context::<InitialFocus>();
+    let collection = StoredValue::new(None::<ListBoxContext>);
+    let search = StoredValue::new((String::new(), 0_f64));
     let children = props.children;
     props.children = Children::to_children(move || {
         let list = expect_context::<ListBoxContext>();
+        collection.set_value(Some(list.clone()));
         if let Some(slot) = slot {
             slot.0.set_value(Some(list.clone()));
         }
@@ -86,28 +89,122 @@ pub(super) fn menu(mut props: MenuProps) -> impl IntoView {
     });
     provide_context(ChooseInPlace(choose));
     props.on_action = Some(Box::new(move |key| choose.run(key)));
-    Menu(props).add_any_attr(ev::on(ev::focusin, |e| {
-        let Some(menu) = e
-            .target()
-            .and_then(|el| el.dyn_into::<web_sys::Element>().ok())
-        else {
-            return;
-        };
-        if menu.get_attribute("role").as_deref() == Some("menu") {
-            if let Some(item) = menu
-                .get_attribute("aria-activedescendant")
-                .and_then(|id| document().get_element_by_id(&id))
+    Menu(props)
+        .add_any_attr(ev::on(ev::capture(ev::keydown), move |e| {
+            let key = e.key();
+            if e.ctrl_key() || e.alt_key() || e.meta_key() || key.chars().count() != 1 {
+                return;
+            }
+            if key == " "
+                && search
+                    .with_value(|(buffer, last)| buffer.is_empty() || e.time_stamp() - *last > 700.)
             {
-                // Changing focus synchronously would re-enter this same
-                // focusin listener before its wasm closure has returned.
+                return;
+            }
+            let Some(menu) = e
+                .target()
+                .and_then(|el| el.dyn_into::<web_sys::Element>().ok())
+                .and_then(|el| el.closest("[role=menu]").ok().flatten())
+            else {
+                return;
+            };
+            collection.with_value(|ctx| {
+                let Some(ctx) = ctx else { return };
+                // Only the innermost collection handles a nested menu's search.
+                if menu.id() != ctx.id {
+                    return;
+                }
+                e.prevent_default();
+                e.stop_immediate_propagation();
+                let now = e.time_stamp();
+                search.update_value(|(buffer, last)| {
+                    if now - *last > 700. {
+                        buffer.clear();
+                    }
+                    buffer.push_str(&key.to_lowercase());
+                    *last = now;
+                });
+                let prefix = search.get_value().0;
+                let prefix = if prefix.chars().all(|c| Some(c) == prefix.chars().next()) {
+                    key.to_lowercase()
+                } else {
+                    prefix
+                };
+                let Ok(nodes) =
+                    menu.query_selector_all("[role^=menuitem]:not([aria-disabled=true])")
+                else {
+                    return;
+                };
+                let items = (0..nodes.length())
+                    .filter_map(|i| nodes.item(i)?.dyn_into::<web_sys::HtmlElement>().ok())
+                    .filter(|el| el.closest("[role=menu]").ok().flatten().as_ref() == Some(&menu))
+                    .filter(|el| el.get_bounding_client_rect().height() > 0.)
+                    .collect::<Vec<_>>();
+                let current = ctx.active_descendant();
+                let start = items
+                    .iter()
+                    .position(|el| Some(el.id()) == current)
+                    .map_or(0, |i| {
+                        if prefix.chars().count() == 1 {
+                            i + 1
+                        } else {
+                            i
+                        }
+                    });
+                for i in 0..items.len() {
+                    let item = &items[(start + i) % items.len()];
+                    let mut label = item
+                        .get_attribute("aria-label")
+                        .unwrap_or_else(|| item.inner_text());
+                    if let Ok(Some(shortcut)) = item.query_selector("[data-slot$=shortcut]") {
+                        if let Some(text) = shortcut.text_content() {
+                            label = label.replace(&text, "");
+                        }
+                    }
+                    if label.trim().to_lowercase().starts_with(&prefix) {
+                        let key = ctx.options.with_value(|options| {
+                            options
+                                .iter()
+                                .find(|(_, opt)| opt.id == item.id())
+                                .map(|(key, _)| key.clone())
+                        });
+                        ctx.focused_key.set(key);
+                        // Finish the canceled key event before moving focus.
+                        // Firefox otherwise treats pointer-opened menus as
+                        // keyboard-focused even after the menu is dismissed.
+                        let item = item.clone();
+                        queue_microtask(move || focus_item(&item));
+                        break;
+                    }
+                }
+            });
+        }))
+        .add_any_attr(ev::on(ev::focusin, move |e| {
+            let Some(menu) = e
+                .target()
+                .and_then(|el| el.dyn_into::<web_sys::Element>().ok())
+            else {
+                return;
+            };
+            if menu.get_attribute("role").as_deref() == Some("menu") {
+                // Opening can reset the collection before its DOM attributes
+                // update. Resolve the current key only when queued focus runs.
                 queue_microtask(move || {
                     if document().active_element().as_ref() == Some(&menu) {
-                        focus_item(&item);
+                        collection.with_value(|ctx| {
+                            if let Some(item) = ctx
+                                .as_ref()
+                                .filter(|ctx| ctx.id == menu.id())
+                                .and_then(ListBoxContext::active_descendant)
+                                .and_then(|id| document().get_element_by_id(&id))
+                            {
+                                focus_item(&item);
+                            }
+                        });
                     }
                 });
             }
-        }
-    }))
+        }))
 }
 
 fn focus_item(item: &web_sys::Element) {
@@ -127,9 +224,19 @@ pub(super) fn item(
         let context = expect_context::<ListBoxContext>();
         let key = props.value.clone();
         let disabled = props.is_disabled;
+        let hover_context = context.clone();
+        let hover_key = key.clone();
         return Either::Left(
             MenuItem(props)
                 .add_any_attr(leptos::attr::tabindex("-1"))
+                .add_any_attr(ev::on(ev::pointerenter, move |event| {
+                    if !disabled.get_untracked()
+                        && event.pointer_type() != "touch"
+                        && !leptos_aria_utils::is_focus_visible()
+                    {
+                        hover_context.focused_key.set(Some(hover_key.clone()));
+                    }
+                }))
                 .add_any_attr(ev::on(ev::pointermove, move |_| {
                     if !disabled.get_untracked() {
                         context.focused_key.set(Some(key.clone()));
@@ -269,6 +376,16 @@ pub(super) fn submenu<V: IntoView + 'static>(
             let panel = NodeRef::<html::Div>::new();
             let focused = parent.focused_key;
             let current = key.clone();
+            let sibling_key = key.clone();
+            Effect::new(move |_| {
+                if focused
+                    .get()
+                    .as_ref()
+                    .is_some_and(|key| key != &sibling_key)
+                {
+                    open.set(false);
+                }
+            });
             let hover_token = RwSignal::new(0u64);
             let keyboard = RwSignal::new(false);
             let collection = InitialFocus(StoredValue::new(None));

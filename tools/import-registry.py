@@ -9,6 +9,78 @@ from pathlib import Path
 import re
 import sys
 import subprocess
+import tempfile
+
+
+def refresh_collection_styles(upstream, transformer):
+    """Refresh only collection parts using the pinned official style transform.
+
+    The transformer is prepare.cjs's bundled reference/transform.cjs. No Cargo
+    or browser build is needed. Full registry imports also accept the generated
+    {style}-base-select.json alongside their existing Aria source inventory.
+    """
+    registry = Path(__file__).resolve().parents[1] / "registry"
+    parts = {
+        "select": {"SelectGroup", "SelectLabel", "SelectSeparator", "SelectInput", "SelectEmpty"},
+        "combobox": {"ComboboxGroup", "ComboboxLabel", "ComboboxSeparator"},
+        "command": {"CommandDialog", "CommandGroup", "CommandSeparator", "CommandShortcut"},
+        "base-select": {"SelectScrollUpButton", "SelectScrollDownButton"},
+        "base-scroll-area": {"ScrollArea", "ScrollBar"},
+        "base-menubar": {"MenubarCheckboxItem", "MenubarRadioItem"},
+        "questionnaire": {"QuestionnaireChoice"},
+        "sidebar": {"SidebarMenuSkeleton"},
+    }
+    styles = json.loads((registry / "styles.json").read_text())
+    script = r"""
+const fs = require('node:fs'), path = require('node:path');
+const {createStyleMap, transformStyle} = require(path.resolve(process.argv[2]));
+(async () => {
+  const root = path.join(process.argv[1], 'apps/v4/registry'), result = {};
+  for (const style of JSON.parse(process.argv[3])) {
+    const styleMap = createStyleMap(fs.readFileSync(path.join(root, `styles/style-${style}.css`), 'utf8'));
+    result[style] = {};
+    for (const family of JSON.parse(process.argv[4])) {
+      const base = family.startsWith('base-') ? 'base' : 'aria';
+      const name = family.replace(/^base-/, '');
+      const source = fs.readFileSync(path.join(root, `bases/${base}/ui/${name}.tsx`), 'utf8');
+      result[style][family] = await transformStyle(source, {styleMap});
+    }
+  }
+  process.stdout.write(JSON.stringify(result));
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    sources = json.loads(subprocess.check_output([
+        "node", "-e", script, str(upstream), str(transformer),
+        json.dumps(list(styles)), json.dumps(list(parts)),
+    ]))
+    with tempfile.TemporaryDirectory(prefix="collection-styles-") as temporary:
+        directory = Path(temporary)
+        for style, families in sources.items():
+            for family, content in families.items():
+                (directory / f"{style}-{family}.json").write_text(json.dumps({"files": [{"content": content}]}))
+            ast = json.loads(subprocess.check_output([
+                "node", str(Path(__file__).with_name("read-registry.cjs")), str(directory), style,
+            ]))
+            for family, functions in parts.items():
+                for function in sorted(functions):
+                    counts = {}
+                    for node in ast[family]["functions"][function]:
+                        tag = node["tag"].replace(".", "_")
+                        counts[tag] = counts.get(tag, 0) + 1
+                        key = f"{'menubar' if family == 'base-menubar' else family}.{function}.{tag}{counts[tag]}"
+                        if family == "base-menubar" and tag != "span":
+                            continue
+                        if family == "questionnaire" and tag != "QuestionnairePrimitive_ChoiceShortcut":
+                            continue
+                        styles[style][key] = node["classes"]
+    (registry / "styles.json").write_text(json.dumps(styles, indent=2, ensure_ascii=False) + "\n")
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "--collection-styles":
+    if len(sys.argv) != 4:
+        raise SystemExit("usage: import-registry.py --collection-styles PINNED_UPSTREAM REFERENCE_TRANSFORM_CJS")
+    refresh_collection_styles(Path(sys.argv[2]), Path(sys.argv[3]))
+    raise SystemExit(0)
 
 source = Path(sys.argv[1])
 registry = Path(__file__).resolve().parents[1] / "registry"
@@ -37,7 +109,11 @@ def primitive_classes(key, classes):
             classes = classes.replace(flag + ":", unchecked + ":")
         for flag in ("data-selected", "data-checked"):
             classes = classes.replace(flag + ":", checked + ":")
-        classes = classes.replace("data-focus-visible:", "has-focus-visible:").replace("data-disabled:", "has-disabled:").replace("data-[disabled]:", "has-disabled:")
+        # Radio tracks keyboard modality even when the native pseudo-class
+        # stays false on an already-focused input (notably Firefox + Space).
+        if family != "radio-group":
+            classes = classes.replace("data-focus-visible:", "has-focus-visible:")
+        classes = classes.replace("data-disabled:", "has-disabled:").replace("data-[disabled]:", "has-disabled:")
     elif family in ("tabs", "toggle", "toggle-group"):
         state = "aria-selected:" if family == "tabs" else "aria-pressed:"
         for flag in ("data-selected:", "data-active:", "data-[state=on]:", "data-pressed:"):

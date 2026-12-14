@@ -39,6 +39,10 @@ require('./text.cjs')({add,pascal});
 require('./data.cjs')({add,pascal});
 require('./overlays.cjs')({add,pascal});
 require('./complex.cjs')({add,pascal});
+require('./everyday-api.cjs')({add,pascal});
+for (const group of ['state','collection','date','layout','navigation','overlay','presentation']) {
+  require(`./${group}-api.cjs`)({add,pascal});
+}
 const filter = process.env.PARITY_FAMILIES?.split(',');
 for (const family of filter || []) {
   if (!cases.some(c => c.family === family)) throw new Error(`No paired cases for ${family}`);

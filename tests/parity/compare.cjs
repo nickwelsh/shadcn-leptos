@@ -6,6 +6,7 @@ const {chromium,firefox,webkit} = require('playwright');
 const {compile} = require('@tailwindcss/node');
 const {Scanner} = require('@tailwindcss/oxide');
 const actions = ['control','parts','collection','modal','overlay','data','complex'].map(name => require(`./${name}-actions.cjs`));
+const apiActions = ['everyday','state','collection','date','layout','navigation','overlay','presentation'].map(name => require(`./${name}-api-actions.cjs`));
 const modals = require('./modals.cjs');
 const overlays = require('./overlay-actions.cjs');
 const [app, upstream, style, output] = process.argv.slice(2);
@@ -180,8 +181,8 @@ async function compareFamily(browser, family, styles) {
       // from its exit animation behind the next translucent surface.
       const modalFamilies = ['dialog','alert-dialog','drawer','sheet'];
       const anchored = ['select','popover','hover-card','tooltip','dropdown-menu','context-menu','menubar'];
-      for (const c of cases.filter(c=>[...modalFamilies,...anchored].includes(c.family) ||
-        (family==='sidebar' && ['default','right-collapsed'].includes(c.name)))) {
+      for (const c of cases.filter(c=>!c.name.startsWith('api-') && ([...modalFamilies,...anchored].includes(c.family) ||
+        (family==='sidebar' && ['default','right-collapsed'].includes(c.name))))) {
         const modal = modalFamilies.includes(c.family);
         const mobile = family === 'sidebar';
         const screenshots = await Promise.all(styles.map(async (css,i) => {
@@ -197,11 +198,67 @@ async function compareFamily(browser, family, styles) {
               await page.locator('[data-slot=sheet-content]:visible').waitFor();
             } else await (modal ? modals : overlays).open(page,c.family,c.name);
             if (modal || mobile) await page.mouse.move(0,0);
+            if (c.family === 'context-menu' && c.name === 'submenu') {
+              // Capture a deliberately open submenu, not the transient state
+              // left when the entering parent crosses a stationary pointer.
+              // Match the compositor path of portaled and inline submenu
+              // shadows without promoting their fixed-position ancestors.
+              // WebKit needs an actual transform, not a will-change hint.
+              await page.addStyleTag({content:'[data-slot=context-menu-sub-content], [data-submenu-panel]>[data-slot=context-menu-content]{transform:translateZ(0)}'});
+              await page.getByRole('menuitem',{name:'Export',exact:true}).hover();
+              await page.getByRole('menuitem',{name:'PDF document',exact:true}).waitFor({state:'visible'});
+            }
             await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
             return PNG.sync.read(await page.screenshot());
           } finally { await page.close(); }
         }));
         compare(...screenshots,`${mode}/${c.id}/${mobile?'mobile-open':'open'}`,failures);
+      }
+      // API regressions get fresh, isolated pages so popup layers, focus and
+      // mutations from a previous case cannot make the next case pass.
+      for (const c of cases.filter(c=>c.name.startsWith('api-'))) {
+        const states = [];
+        // Real focus/timers need a foreground page, so exercise the two APIs in order.
+        for (const [index,css] of styles.entries()) {
+          const page = await newPage();
+          const captures = new Map();
+          try {
+            await load(page,index===0,errors,family,css,cases);
+            await page.bringToFront();
+            // Sonner's public default follows system media rather than the
+            // document class. Drive both theme inputs to the requested mode.
+            if (family === 'sonner') await page.emulateMedia({colorScheme:mode});
+            await page.evaluate(mode=>document.documentElement.classList.toggle('dark',mode==='dark'),mode);
+            await page.addStyleTag({content:`[data-case]{display:none} [data-case="${c.id}"]{display:flow-root;top:32px;left:250px} *,*::before,*::after{animation-duration:1ms!important;animation-play-state:running!important}`});
+            const viewportCapture = c.id === 'sidebar/api-tooltip-action-skeleton';
+            if (viewportCapture) {
+              // Chromium's beyond-viewport capture can briefly resize to 1x1,
+              // switching both sidebars to mobile and dismissing the focused tooltip.
+              // Freeze the specimen's viewport-height minimum, then fit its entire
+              // document before interacting so capture never changes the viewport.
+              const height = await page.locator(`[data-case="${c.id}"] [data-slot=sidebar-wrapper]`).evaluate(el=>{
+                el.style.minHeight = getComputedStyle(el).minHeight;
+                return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);
+              });
+              await page.setViewportSize({...page.viewportSize(),height});
+            }
+            const capture = async label => {
+              assert.ok(!captures.has(label),`Duplicate API capture ${c.id}/${label}`);
+              await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+              if (viewportCapture) assert.ok(await page.evaluate(()=>
+                Math.max(document.body.scrollWidth,document.documentElement.scrollWidth) <= innerWidth &&
+                Math.max(document.body.scrollHeight,document.documentElement.scrollHeight) <= innerHeight
+              ),`${c.id}/${label}: viewport would clip the document`);
+              captures.set(label,PNG.sync.read(await page.screenshot({fullPage:!viewportCapture,timeout:60000})));
+            };
+            for (const check of apiActions) await check(page,c.family,c.name,capture);
+            await capture('final');
+            states.push(captures);
+          } catch (e) { throw new Error(`${index ? 'Leptos' : 'shadcn'}/${c.id}: ${e.message}`,{cause:e}); }
+          finally { await page.close(); }
+        }
+        assert.deepEqual([...states[0].keys()],[...states[1].keys()],`${c.id}: mismatched state coverage`);
+        for (const [label,expected] of states[0]) compare(expected,states[1].get(label),`${mode}/${c.id}/${label}`,failures);
       }
       await Promise.all(pages.map(page=>page.evaluate(()=>{document.activeElement?.blur(); scrollTo(0,0);})));
     }
@@ -209,9 +266,9 @@ async function compareFamily(browser, family, styles) {
       await page.bringToFront();
       // Exit animations must finish for a portal to unmount between actions.
       await page.addStyleTag({content:'*,*::before,*::after{animation-duration:1ms!important;animation-play-state:running!important}'});
-      for (const c of cases) {
+      for (const c of cases.filter(c=>!c.name.startsWith('api-'))) {
         try {
-          if (c.family === 'select') {
+          if (c.family === 'select' && !c.name.startsWith('api-')) {
             const field = page.locator(`[data-case="${c.id}"]`);
             await field.getByRole('button').or(field.getByRole('combobox')).first().press('ArrowDown');
             const popup = page.getByRole('listbox',{name:'Fruit'});
@@ -255,14 +312,21 @@ async function main() {
   assert.ok(['chromium','firefox','webkit'].includes(engine), `Unknown PARITY_BROWSER: ${engine}`);
   // Otherwise successive captures of shadcn itself can disagree on rounded
   // edges depending on which tiles Chromium partially repainted.
+  // LCD antialiasing can differ across backing layers when enabled by host
+  // fontconfig. Use grayscale text on both pages regardless of the runner's
+  // subpixel configuration, retaining exact RGBA checks.
   const browser = await ({chromium,firefox,webkit})[engine].launch(engine === 'chromium' ? {args:['--disable-gpu','--disable-partial-raster',
-    '--disable-threaded-animation','--run-all-compositor-stages-before-draw']} : {});
+    '--disable-threaded-animation','--run-all-compositor-stages-before-draw','--disable-lcd-text']} : {});
   console.log(`Comparing ${style} in ${engine} ${browser.version()}`);
   const failed = [];
   try {
     for (const family of new Set(catalog.map(c=>c.family))) {
       try { await compareFamily(browser,family,styles); }
-      catch (e) { failed.push(family); console.error(`FAIL ${engine}/${style}/${family}: ${e.message}`); }
+      catch (e) {
+        failed.push(family);
+        console.error(`FAIL ${engine}/${style}/${family}: ${e.message}`);
+        if (e.cause) console.error(e.cause.stack);
+      }
     }
   } finally { await browser.close(); }
   assert.deepEqual(failed,[],`Failing families in ${engine}/${style}: ${failed.join(', ')}`);

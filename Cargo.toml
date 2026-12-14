@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Install editable shadcn/ui components into Leptos applications"
+license = "MIT"
+repository = "https://github.com/nickwelsh/shadcn-leptos"
+readme = "README.md"
 
 [[bin]]
 name = "shadcn-leptos"

@@ -23,6 +23,8 @@ tv! {
 
 pub use toggle_style::Variant as ToggleVariant;
 
+pub use leptos_aria_button::ButtonType as ToggleButtonType;
+pub use leptos_aria_interactions::PressEvent;
 pub use toggle_style::Size as ToggleSize;
 
 pub struct ToggleBuilder {
@@ -40,6 +42,14 @@ pub fn toggle() -> ToggleBuilder {
     }
 }
 impl ToggleBuilder {
+    pub fn button_type(mut self, value: impl Into<Signal<ToggleButtonType>>) -> Self {
+        self.props.r#type = value.into();
+        self
+    }
+    pub fn on_press(mut self, press: impl Fn(&PressEvent) + Send + Sync + 'static) -> Self {
+        self.props.on_press = Some(Box::new(press));
+        self
+    }
     pub fn variant(mut self, value: ToggleVariant) -> Self {
         self.variant = value;
         self
@@ -91,6 +101,28 @@ impl ToggleBuilder {
         self.props.on_change = Some(Box::new(move |next| state.set_selected(next)));
         use leptos::attr::custom::custom_attribute as attr;
         leptos_aria_toggle::ToggleButton(self.props)
+            // The press primitive focuses before the browser's default
+            // mousedown. Match native pointer focus without a keyboard ring.
+            .add_any_attr(leptos::ev::on(
+                leptos::ev::capture(leptos::ev::pointerdown),
+                |event| {
+                    use leptos::{
+                        wasm_bindgen::JsCast,
+                        web_sys::{FocusOptions, HtmlElement},
+                    };
+                    if event.button() == 0 && event.pointer_type() != "touch" {
+                        if let Some(button) = event
+                            .current_target()
+                            .and_then(|target| target.dyn_into::<HtmlElement>().ok())
+                        {
+                            let options = FocusOptions::new();
+                            options.set_prevent_scroll(true);
+                            options.set_focus_visible(false);
+                            let _ = button.focus_with_options(&options);
+                        }
+                    }
+                },
+            ))
             .add_any_attr(attr("data-slot", "toggle"))
             .add_any_attr(attr("data-selected", move || {
                 selected.get().then_some("true")

@@ -25,6 +25,8 @@ tv! {
             menu_action: "{{sidebar.SidebarMenuAction.ButtonPrimitive1}}",
             menu_badge: "{{sidebar.SidebarMenuBadge.div1}}",
             menu_skeleton: "{{sidebar.SidebarMenuSkeleton.div1}}",
+            menu_skeleton_icon: "{{skeleton.Skeleton.div1}} {{sidebar.SidebarMenuSkeleton.Skeleton1}}",
+            menu_skeleton_text: "{{skeleton.Skeleton.div1}} {{sidebar.SidebarMenuSkeleton.Skeleton2}}",
             menu_sub: "{{sidebar.SidebarMenuSub.ul1}}",
             menu_sub_item: "{{sidebar.SidebarMenuSubItem.li1}}",
             menu_sub_button: "{{sidebar.SidebarMenuSubButton.LinkPrimitive1}}",
@@ -162,15 +164,30 @@ pub struct SidebarMenuButtonBuilder {
     variant: SidebarMenuButtonVariant,
     size: SidebarMenuButtonSize,
     active: Signal<bool>,
+    tooltip: Option<(SidebarState, String)>,
+    tooltip_content: Option<Children>,
 }
 pub fn sidebar_menu_button() -> SidebarMenuButtonBuilder {
     SidebarMenuButtonBuilder {
         variant: SidebarMenuButtonVariant::Default,
         size: SidebarMenuButtonSize::Default,
         active: false.into(),
+        tooltip: None,
+        tooltip_content: None,
     }
 }
 impl SidebarMenuButtonBuilder {
+    /// Hover and keyboard-focus tooltip, only while the desktop sidebar is collapsed.
+    /// Use `.child(...)` to render the trigger together with its tooltip.
+    pub fn tooltip(mut self, state: SidebarState, label: impl Into<String>) -> Self {
+        self.tooltip = Some((state, label.into()));
+        self
+    }
+    /// Rich tooltip body; the label supplied to `.tooltip(...)` remains the fallback.
+    pub fn tooltip_content(mut self, content: impl IntoView + 'static) -> Self {
+        self.tooltip_content = Some(Children::to_children(move || content));
+        self
+    }
     pub fn active(mut self, active: impl Into<Signal<bool>>) -> Self {
         self.active = active.into();
         self
@@ -200,8 +217,30 @@ impl SidebarMenuButtonBuilder {
                     .classes(),
             )
     }
-    pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
-        self.element().child(child)
+    pub fn child(mut self, child: impl IntoView + 'static) -> impl IntoView {
+        let tooltip = self.tooltip.take();
+        let content = self.tooltip_content.take();
+        let button = self.element().child(child);
+        if let Some((state, label)) = tooltip {
+            let open = RwSignal::new(false);
+            Effect::new(move |_| {
+                if open.get() && (state.open.get() || state.mobile.get()) {
+                    open.set(false);
+                }
+            });
+            let mut tip = super::tooltip::tooltip(label).open(open).placement(
+                super::preview_portal::PopupPlacement {
+                    side: super::preview_portal::PopupSide::Right,
+                    ..Default::default()
+                },
+            );
+            if let Some(content) = content {
+                tip = tip.content(content());
+            }
+            tip.child(button).into_any()
+        } else {
+            button.into_any()
+        }
     }
 }
 
@@ -218,6 +257,28 @@ pub fn sidebar_menu_badge() -> html::HtmlElement<html::Div, impl leptos::attr::A
         .attr("data-slot", "sidebar-menu-badge")
         .attr("data-sidebar", "menu-badge")
         .class(sidebar_style().menu_badge().classes())
+}
+
+/// Keeps actions available to keyboard and touch users while hiding them at rest on desktop.
+pub fn sidebar_menu_hover_action()
+-> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_action().class(("md:opacity-0 md:[li:hover_&]:opacity-100 md:[li:focus-within_&]:opacity-100 focus:opacity-100", true))
+}
+
+pub fn sidebar_menu_skeleton_content(show_icon: bool, width: impl Into<String>) -> impl IntoView {
+    sidebar_menu_skeleton().child((
+        show_icon.then(|| {
+            html::div()
+                .attr("data-slot", "sidebar-menu-skeleton-icon")
+                .attr("data-sidebar", "menu-skeleton-icon")
+                .class(sidebar_style().menu_skeleton_icon().classes())
+        }),
+        html::div()
+            .attr("data-slot", "sidebar-menu-skeleton-text")
+            .attr("data-sidebar", "menu-skeleton-text")
+            .class(sidebar_style().menu_skeleton_text().class("max-w-none flex-none").classes())
+            .style(format!("width:{}", width.into())),
+    ))
 }
 
 pub fn sidebar_menu_skeleton() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
@@ -252,8 +313,8 @@ pub fn sidebar_menu_sub_button() -> html::HtmlElement<html::A, impl leptos::attr
 pub struct SidebarState {
     pub open: RwSignal<bool>,
     id: StoredValue<String>,
-    mobile: RwSignal<bool>,
-    mobile_open: RwSignal<bool>,
+    pub mobile: RwSignal<bool>,
+    pub mobile_open: RwSignal<bool>,
 }
 impl SidebarState {
     pub fn new(id: impl Into<String>, initially_open: bool) -> Self {
@@ -263,6 +324,13 @@ impl SidebarState {
             mobile: RwSignal::new(false),
             mobile_open: RwSignal::new(false),
         };
+        Effect::new(move |_| {
+            let open = state.open.get();
+            let document = document().unchecked_into::<leptos::web_sys::HtmlDocument>();
+            let _ = document.set_cookie(&format!(
+                "sidebar_state={open}; path=/; max-age=604800; SameSite=Lax"
+            ));
+        });
         Effect::new(move |_| {
             // The physical Sheet must close (and unlock scrolling) on desktop,
             // without forgetting its open state the next time we go narrow.
@@ -296,14 +364,17 @@ impl SidebarState {
         });
         state
     }
-    fn expanded(self) -> bool {
+    pub fn expanded(self) -> bool {
         if self.mobile.get() {
             self.mobile_open.get()
         } else {
             self.open.get()
         }
     }
-    fn toggle(self) {
+    pub fn toggle_mobile(self) {
+        self.mobile_open.update(|value| *value = !*value);
+    }
+    pub fn toggle(self) {
         let open = if self.mobile.get_untracked() {
             self.mobile_open
         } else {

@@ -14,15 +14,33 @@ tv! {
 
 pub struct CheckboxBuilder {
     props: leptos_aria_checkbox::CheckboxProps,
+    name: Option<String>,
+    value: String,
+    required: Signal<bool>,
 }
 pub fn checkbox() -> CheckboxBuilder {
     CheckboxBuilder {
+        name: None,
+        value: "on".into(),
+        required: false.into(),
         props: leptos_aria_checkbox::CheckboxProps::builder()
             .children(Children::to_children(|| ()))
             .build(),
     }
 }
 impl CheckboxBuilder {
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+    pub fn value(mut self, value: impl Into<String>) -> Self {
+        self.value = value.into();
+        self
+    }
+    pub fn required(mut self, value: impl Into<Signal<bool>>) -> Self {
+        self.required = value.into();
+        self
+    }
     pub fn default_selected(mut self, value: impl Into<Signal<bool>>) -> Self {
         self.props.default_selected = value.into();
         self
@@ -76,10 +94,49 @@ impl CheckboxBuilder {
             }));
             value.into()
         });
-        self.props.is_selected = Some(selected);
-        self.props.class = Signal::derive(move || styles.base().class(class.get()).classes());
-        self.props.children = Children::to_children(move || {
-            (
+        let on_change = self.props.on_change;
+        let required = self.required;
+        let validated = RwSignal::new(false);
+        let invalid =
+            move || validated.get() && required.get() && !selected.get() && !disabled.get();
+        html::label()
+            .attr("data-slot", "checkbox")
+            .attr("data-selected", move || selected.get().then_some("true"))
+            .attr("data-indeterminate", move || mixed.get().then_some("true"))
+            .attr("data-disabled", move || disabled.get().then_some("true"))
+            .attr("data-readonly", move || read_only.get().then_some("true"))
+            .attr("data-invalid", move || invalid().then_some("true"))
+            .class(move || styles.base().class(class.get()).classes())
+            .on(leptos::ev::mousedown, |e| e.prevent_default())
+            .child((
+                html::input()
+                    .r#type("checkbox")
+                    .name(self.name)
+                    .value(self.value)
+                    .required(move || required.get())
+                    .disabled(move || disabled.get())
+                    .readonly(move || read_only.get())
+                    .checked(move || selected.get())
+                    .prop("checked", move || selected.get())
+                    .prop("indeterminate", move || mixed.get())
+                    .attr("aria-invalid", move || invalid().then_some("true"))
+                    .on(leptos::ev::invalid, move |_| validated.set(true))
+                    .on(leptos::ev::click, move |e| {
+                        if read_only.get_untracked() {
+                            e.prevent_default();
+                        }
+                    })
+                    .on(leptos::ev::change, move |e| {
+                        let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
+                        if !disabled.get_untracked() && !read_only.get_untracked() {
+                            if let Some(on_change) = &on_change {
+                                on_change(input.checked());
+                            }
+                        }
+                        input.set_checked(selected.get_untracked());
+                        input.set_indeterminate(mixed.get_untracked());
+                        validated.set(true);
+                    }),
                 html::span()
                     .attr("data-slot", "checkbox-indicator")
                     .class(checkbox_style().indicator().classes())
@@ -87,37 +144,6 @@ impl CheckboxBuilder {
                         (selected.get() || mixed.get()).then(|| icon(CHECKBOX_CHECK, String::new()))
                     }),
                 children(),
-            )
-        });
-        use leptos::attr::custom::custom_attribute as attr;
-        leptos_aria_checkbox::Checkbox(self.props)
-            .add_any_attr(attr("data-slot", "checkbox"))
-            .add_any_attr(attr("data-selected", move || {
-                selected.get().then_some("true")
-            }))
-            .add_any_attr(attr("data-indeterminate", move || {
-                mixed.get().then_some("true")
-            }))
-            .add_any_attr(attr("data-disabled", move || {
-                disabled.get().then_some("true")
-            }))
-            .add_any_attr(attr("data-readonly", move || {
-                read_only.get().then_some("true")
-            }))
-            .add_any_attr(leptos::ev::on(
-                leptos::ev::capture(leptos::ev::click),
-                move |e| {
-                    if read_only.get_untracked() {
-                        e.prevent_default();
-                    }
-                },
             ))
-            .add_any_attr(leptos::ev::on(leptos::ev::change, move |e| {
-                // Native activation clears indeterminate and toggles checked even
-                // if the owner of a controlled checkbox declined the change.
-                let input = event_target::<leptos::web_sys::HtmlInputElement>(&e);
-                input.set_checked(selected.get_untracked());
-                input.set_indeterminate(mixed.get_untracked());
-            }))
     }
 }

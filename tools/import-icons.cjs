@@ -18,6 +18,7 @@ const roles = {
   calendar: {CALENDAR_PREVIOUS:'ChevronLeft', CALENDAR_NEXT:'ChevronRight'},
   combobox: {COMBOBOX_REMOVE:'X', COMBOBOX_TRIGGER:'ChevronDown', COMBOBOX_CHECK:'Check'},
   toast: {TOAST_CLOSE:'X'}, dialog: {DIALOG_CLOSE:'X'},
+  sonner: {SONNER_SUCCESS:'CircleCheck', SONNER_ERROR:'OctagonX', SONNER_INFO:'Info', SONNER_WARNING:'TriangleAlert', SONNER_LOADING:'Loader2'},
   'dropdown-menu': {DROPDOWN_MENU_CHECK:'Check', DROPDOWN_MENU_SUBMENU:'ChevronRight'},
   'context-menu': {CONTEXT_MENU_CHECK:'Check', CONTEXT_MENU_SUBMENU:'ChevronRight'},
   'navigation-menu': {NAVIGATION_MENU_EXPAND:'ChevronDown'}, carousel: {CAROUSEL_PREVIOUS:'ChevronLeft', CAROUSEL_NEXT:'ChevronRight'},

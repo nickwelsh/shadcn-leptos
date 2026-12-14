@@ -89,15 +89,17 @@ impl SheetBuilder {
         let close = self.show_close_button.then(|| {
             super::dialog::icon_close(open, "sheet-close", sheet_style().close().classes())
         });
-        super::dialog::modal_surface(
+        super::dialog::modal_surface_with(
             open,
             self.label,
             "dialog",
             "sheet-overlay",
             sheet_style().overlay().classes(),
             self.dismissable,
+            None,
+            true,
         )
-        .child(html::div().attr("data-slot", "sheet-content").attr("data-side", self.side.as_str()).class(sheet_style().base().classes())
+        .child(html::div().attr("data-slot", "sheet-content").attr("data-side", self.side.as_str()).attr("data-state", move || if open.get() { "open" } else { "closed" }).attr("data-exiting", move || (!open.get()).then_some("")).class(sheet_style().base().classes())
             .child(html::section().attr("data-slot", "sheet").attr("tabindex", "-1").attr("autofocus", "")
                 .class("[display:inherit] h-full max-h-[inherit] [flex-direction:inherit] [gap:inherit] outline-none")
                 .child((child, close))))

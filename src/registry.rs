@@ -63,13 +63,26 @@ const CATALOG: &[Component] = include!("catalog.rs");
 const SUPPORT: &[Component] = &[
     component!(
         "menu-support",
-        &[aria("leptos_aria_list_box"), aria("leptos_aria_menu")],
-        &[],
+        &[
+            aria("leptos_aria_list_box"),
+            aria("leptos_aria_menu"),
+            aria("leptos_aria_utils")
+        ],
+        &["preview-portal"],
         &[]
     ),
     component!(
         "preview-portal",
-        &[package("web-sys", "0.3", &["ResizeObserver", "DomRect"])],
+        &[package(
+            "web-sys",
+            "0.3",
+            &[
+                "ResizeObserver",
+                "DomRect",
+                "NodeList",
+                "CssStyleDeclaration"
+            ]
+        )],
         &[],
         &[]
     ),
@@ -213,6 +226,10 @@ pub fn add(edits: &mut Edits<'_>, preset: &Preset, components: &[String]) -> Res
     edits.create(
         &ui.join("LICENSE-shadcn"),
         include_str!("../registry/LICENSE-shadcn").into(),
+    )?;
+    edits.create(
+        &ui.join("LICENSE-shadcn-leptos"),
+        include_str!("../LICENSE").into(),
     )?;
     let manifest_path = Path::new("Cargo.toml");
     let mut manifest: DocumentMut = edits

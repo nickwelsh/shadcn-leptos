@@ -16,6 +16,11 @@ tv! {
             large: "text-lg font-semibold",
             small: "text-sm leading-none font-medium",
             muted: "text-muted-foreground text-sm",
+            table_container: "my-6 w-full overflow-y-auto",
+            table: "w-full",
+            table_row: "m-0 border-t p-0 even:bg-muted",
+            table_head: "border px-4 py-2 text-left font-bold [&[align=center]]:text-center [&[align=right]]:text-right",
+            table_cell: "border px-4 py-2 text-left [&[align=center]]:text-center [&[align=right]]:text-right",
         },
     }
 }
@@ -90,4 +95,20 @@ pub fn muted() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
     html::p()
         .attr("data-slot", "muted")
         .class(typography_style().muted().classes())
+}
+
+pub fn table_container() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    html::div().class(typography_style().table_container().classes())
+}
+pub fn table() -> html::HtmlElement<html::Table, impl leptos::attr::Attribute, ()> {
+    html::table().class(typography_style().table().classes())
+}
+pub fn table_row() -> html::HtmlElement<html::Tr, impl leptos::attr::Attribute, ()> {
+    html::tr().class(typography_style().table_row().classes())
+}
+pub fn table_head() -> html::HtmlElement<html::Th, impl leptos::attr::Attribute, ()> {
+    html::th().class(typography_style().table_head().classes())
+}
+pub fn table_cell() -> html::HtmlElement<html::Td, impl leptos::attr::Attribute, ()> {
+    html::td().class(typography_style().table_cell().classes())
 }

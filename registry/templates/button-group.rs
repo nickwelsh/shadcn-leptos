@@ -38,7 +38,10 @@ impl ButtonGroupBuilder {
             .attr("data-orientation", self.orientation.map(|o| o.as_str()))
             .class(
                 button_group_style()
-                    .orientation(self.orientation.unwrap_or(ButtonGroupOrientation::Horizontal))
+                    .orientation(
+                        self.orientation
+                            .unwrap_or(ButtonGroupOrientation::Horizontal),
+                    )
                     .base()
                     .classes(),
             )
@@ -51,6 +54,14 @@ impl ButtonGroupBuilder {
 pub fn button_group_text() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
     html::div()
         .attr("data-slot", "button-group-text")
+        .class(button_group_style().text().classes())
+}
+
+/// Style a label, span, or other caller-owned text root without a wrapper.
+pub fn button_group_text_on<E: leptos::html::ElementType, A: leptos::attr::Attribute>(
+    root: html::HtmlElement<E, A, ()>,
+) -> html::HtmlElement<E, impl leptos::attr::Attribute, ()> {
+    root.attr("data-slot", "button-group-text")
         .class(button_group_style().text().classes())
 }
 

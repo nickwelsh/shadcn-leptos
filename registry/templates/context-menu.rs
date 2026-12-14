@@ -226,6 +226,8 @@ pub fn context_menu_shortcut() -> html::HtmlElement<html::Span, impl leptos::att
 pub struct ContextMenuBuilder {
     label: String,
     trigger: Children,
+    portal: Option<String>,
+    placement: Option<super::preview_portal::PopupPlacement>,
 }
 pub fn context_menu(
     label: impl Into<String>,
@@ -234,16 +236,31 @@ pub fn context_menu(
     ContextMenuBuilder {
         label: label.into(),
         trigger: Children::to_children(move || trigger),
+        portal: None,
+        placement: None,
     }
 }
 impl ContextMenuBuilder {
+    pub fn portal_target(mut self, selector: impl Into<String>) -> Self {
+        self.portal = Some(selector.into());
+        self
+    }
+    pub fn placement(mut self, placement: super::preview_portal::PopupPlacement) -> Self {
+        self.placement = Some(placement);
+        self
+    }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         use leptos_aria_overlay::use_overlay_dismiss;
         let open = RwSignal::new(false);
         let point = RwSignal::new((0, 0));
         let panel = NodeRef::<html::Div>::new();
+        let panel_ref = panel;
         let trigger = NodeRef::<html::Div>::new();
         let layer = NodeRef::<html::Div>::new();
+        let cursor = NodeRef::<html::Div>::new();
+        let configured = self.placement;
+        let positioned = RwSignal::new(configured.is_none());
+        let portal = self.portal;
         let position = RwSignal::new((0., 0.));
         let placement = RwSignal::new("bottom");
         let entering = RwSignal::new(false);
@@ -252,6 +269,7 @@ impl ContextMenuBuilder {
         use_overlay_dismiss(panel, open.into(), Box::new(move || open.set(false)));
         Effect::new(move |_| {
             if !open.get() {
+                positioned.set(configured.is_none());
                 return;
             }
             let (Some(layer), Some(target), Some(panel)) =
@@ -262,11 +280,7 @@ impl ContextMenuBuilder {
             let Some(home) = layer.parent_node() else {
                 return;
             };
-            let mount = target
-                .closest("dialog:modal, :popover-open")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| document().body().expect("document body").into());
+            let mount = super::preview_portal::portal_target(&target, portal.as_deref());
             let _ = mount.append_child(&layer);
             let (x, y) = point.get();
             let origin = layer.get_bounding_client_rect();
@@ -285,6 +299,28 @@ impl ContextMenuBuilder {
                 below
             };
             position.set((x - origin.x(), y - origin.y()));
+            if let Some(configured) = configured {
+                let update = move || {
+                    if !open.get_untracked() {
+                        return;
+                    }
+                    if let (Some(cursor), Some(panel)) =
+                        (cursor.get_untracked(), panel_ref.get_untracked())
+                    {
+                        super::preview_portal::position_popup(&cursor, &panel, configured);
+                        if !positioned.get_untracked() {
+                            positioned.set(true);
+                        }
+                    }
+                };
+                request_animation_frame(update);
+                let resize = window_event_listener(leptos::ev::resize, move |_| update());
+                let scroll = window_event_listener(leptos::ev::scroll, move |_| update());
+                on_cleanup(move || {
+                    resize.remove();
+                    scroll.remove();
+                });
+            }
             let nodes = StoredValue::new_local((home, layer));
             on_cleanup(move || {
                 nodes.with_value(|(home, layer)| {
@@ -295,6 +331,9 @@ impl ContextMenuBuilder {
         Effect::new(move |previous: Option<bool>| {
             let showing = open.get();
             if showing {
+                if !positioned.get() {
+                    return showing;
+                }
                 collection.selected_or_none();
                 if let Some(menu) = panel
                     .get()
@@ -316,6 +355,15 @@ impl ContextMenuBuilder {
             .node_ref(panel)
             .attr("hidden", move || !open.get())
             .class(context_menu_style().position().classes())
+            // Unlike inherited visibility, opacity does not start a visibility
+            // transition on the inner content that prevents initial focus.
+            .style(("opacity", move || {
+                if positioned.get() {
+                    "1"
+                } else {
+                    "0"
+                }
+            }))
             .style(move || {
                 format!(
                     "left:{}px;top:{}px;--trigger-anchor-point:0px {}",
@@ -355,6 +403,18 @@ impl ContextMenuBuilder {
             });
         let target = html::div()
             .node_ref(trigger)
+            .class(move || {
+                if trigger.get().is_some_and(|el| {
+                    el.query_selector("button,a[href],input,select,textarea,[tabindex]")
+                        .ok()
+                        .flatten()
+                        .is_some()
+                }) {
+                    "contents"
+                } else {
+                    "inline-block"
+                }
+            })
             .attr("tabindex", move || {
                 if trigger.get().is_some_and(|el| {
                     el.query_selector("button,a[href],input,select,textarea,[tabindex]")
@@ -413,7 +473,20 @@ impl ContextMenuBuilder {
                     .node_ref(layer)
                     .class("pointer-events-none absolute inset-0 z-50")
                     .hidden(move || !open.get())
-                    .child((underlay, content)),
+                    .child((
+                        underlay,
+                        html::div()
+                            .node_ref(cursor)
+                            .aria_hidden("true")
+                            .style(move || {
+                                format!(
+                                    "position:fixed;left:{}px;top:{}px;width:0;height:0",
+                                    point.get().0,
+                                    point.get().1
+                                )
+                            }),
+                        content,
+                    )),
             ),
         )
     }

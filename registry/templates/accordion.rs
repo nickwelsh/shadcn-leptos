@@ -24,12 +24,20 @@ tv! {
 pub struct AccordionBuilder {
     mode: Signal<AccordionMode>,
     default_open: Vec<String>,
+    open: Option<Signal<Vec<String>>>,
+    on_change: Option<Callback<Vec<String>>>,
+    disabled: Signal<bool>,
+    collapsible: bool,
     class: Signal<String>,
 }
 pub fn accordion() -> AccordionBuilder {
     AccordionBuilder {
         mode: AccordionMode::Single.into(),
         default_open: Vec::new(),
+        open: None,
+        on_change: None,
+        disabled: false.into(),
+        collapsible: true,
         class: Signal::default(),
     }
 }
@@ -37,7 +45,10 @@ pub fn accordion() -> AccordionBuilder {
 #[derive(Clone, Copy)]
 struct Group {
     mode: Signal<AccordionMode>,
-    open: RwSignal<Vec<String>>,
+    open: Signal<Vec<String>>,
+    change: Callback<Vec<String>>,
+    disabled: Signal<bool>,
+    collapsible: bool,
 }
 
 #[derive(Clone)]
@@ -60,6 +71,23 @@ fn scoped<V: IntoView + 'static>(render: impl FnOnce() -> V + Send + 'static) ->
 }
 
 impl AccordionBuilder {
+    pub fn open(mut self, value: impl Into<Signal<Vec<String>>>) -> Self {
+        self.open = Some(value.into());
+        self
+    }
+    pub fn on_change(mut self, change: impl Fn(Vec<String>) + Send + Sync + 'static) -> Self {
+        self.on_change = Some(Callback::new(change));
+        self
+    }
+    pub fn disabled(mut self, value: impl Into<Signal<bool>>) -> Self {
+        self.disabled = value.into();
+        self
+    }
+    /// Whether an expanded item in single mode can be collapsed. Defaults to true.
+    pub fn collapsible(mut self, value: bool) -> Self {
+        self.collapsible = value;
+        self
+    }
     pub fn mode(mut self, value: impl Into<Signal<AccordionMode>>) -> Self {
         self.mode = value.into();
         self
@@ -80,12 +108,72 @@ impl AccordionBuilder {
         children: impl FnOnce() -> V + Send + 'static,
     ) -> impl IntoView {
         scoped(move || {
+            let local = RwSignal::new(self.default_open);
             provide_context(Group {
                 mode: self.mode,
-                open: RwSignal::new(self.default_open),
+                open: self.open.unwrap_or_else(|| local.into()),
+                change: Callback::new(move |next: Vec<String>| {
+                    if self.open.is_none() {
+                        local.set(next.clone());
+                    }
+                    if let Some(change) = self.on_change {
+                        change.run(next);
+                    }
+                }),
+                disabled: self.disabled,
+                collapsible: self.collapsible,
             });
             html::div()
                 .attr("data-slot", "accordion")
+                .attr("data-disabled", move || {
+                    self.disabled.get().then_some("true")
+                })
+                .on(leptos::ev::keydown, move |e| {
+                    use leptos::wasm_bindgen::JsCast;
+                    let Some(active) = e
+                        .target()
+                        .and_then(|n| n.dyn_into::<leptos::web_sys::HtmlElement>().ok())
+                    else {
+                        return;
+                    };
+                    let Some(group) = active.closest("[data-slot=accordion]").ok().flatten() else {
+                        return;
+                    };
+                    let Ok(nodes) =
+                        group.query_selector_all("[data-slot=accordion-trigger]:not(:disabled)")
+                    else {
+                        return;
+                    };
+                    let buttons: Vec<_> = (0..nodes.length())
+                        .filter_map(|i| {
+                            nodes
+                                .item(i)?
+                                .dyn_into::<leptos::web_sys::HtmlElement>()
+                                .ok()
+                        })
+                        .filter(|button| {
+                            button
+                                .closest("[data-slot=accordion]")
+                                .ok()
+                                .flatten()
+                                .as_ref()
+                                == Some(&group)
+                        })
+                        .collect();
+                    let Some(i) = buttons.iter().position(|b| b == &active) else {
+                        return;
+                    };
+                    let next = match e.key().as_str() {
+                        "ArrowDown" => (i + 1) % buttons.len(),
+                        "ArrowUp" => (i + buttons.len() - 1) % buttons.len(),
+                        "Home" => 0,
+                        "End" => buttons.len() - 1,
+                        _ => return,
+                    };
+                    e.prevent_default();
+                    e.stop_propagation();
+                    let _ = buttons[next].focus();
+                })
                 .class(move || accordion_style().base().class(self.class.get()).classes())
                 .child(children())
         })
@@ -122,6 +210,7 @@ impl AccordionItemBuilder {
     ) -> impl IntoView {
         scoped(move || {
             let group = expect_context::<Group>();
+            let disabled = Signal::derive(move || self.disabled.get() || group.disabled.get());
             let key = self.key.clone();
             let expanded = Signal::derive(move || group.open.with(|keys| keys.contains(&key)));
             static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
@@ -130,29 +219,31 @@ impl AccordionItemBuilder {
                 trigger_id: format!("accordion-trigger-{id}"),
                 panel_id: format!("accordion-panel-{id}"),
                 expanded,
-                disabled: self.disabled,
+                disabled,
                 toggle: Callback::new(move |()| {
-                    if self.disabled.get_untracked() {
+                    if disabled.get_untracked() {
                         return;
                     }
-                    group.open.update(|keys| {
-                        if keys.contains(&self.key) {
-                            keys.retain(|k| k != &self.key);
-                        } else {
-                            if group.mode.get_untracked() == AccordionMode::Single {
-                                keys.clear();
-                            }
-                            keys.push(self.key.clone());
+                    let mut keys = group.open.get_untracked();
+                    if keys.contains(&self.key) {
+                        if !group.collapsible && group.mode.get_untracked() == AccordionMode::Single
+                        {
+                            return;
                         }
-                    });
+                        keys.retain(|k| k != &self.key);
+                    } else {
+                        if group.mode.get_untracked() == AccordionMode::Single {
+                            keys.clear();
+                        }
+                        keys.push(self.key.clone());
+                    }
+                    group.change.run(keys);
                 }),
             });
             html::div()
                 .attr("data-slot", "accordion-item")
                 .attr("data-expanded", move || expanded.get().then_some("true"))
-                .attr("data-disabled", move || {
-                    self.disabled.get().then_some("true")
-                })
+                .attr("data-disabled", move || disabled.get().then_some("true"))
                 .class(move || accordion_style().item().class(self.class.get()).classes())
                 .child(children())
         })

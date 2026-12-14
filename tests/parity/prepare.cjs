@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const esbuild = require('esbuild');
+const {Project, SyntaxKind, Node} = require('ts-morph');
 const cases = require('./cases.cjs');
 const [app, upstream, style, library = 'lucide'] = process.argv.slice(2);
 const families = [...new Set(cases.map(c => c.family))];
@@ -52,6 +53,8 @@ pub fn hydrate(family: String) {
   const map = createStyleMap(read(path.join(registry, `styles/style-${style}.css`)));
   const registryName = family => ['navigation-menu','menubar','toast'].includes(family) ? `base-${family}` : family;
   const pending = new Set(['button', ...families.map(registryName)]);
+  if (families.includes('select')) pending.add('base-select');
+  if (families.includes('scroll-area')) pending.add('base-scroll-area');
   const icons = new Set();
   for (const module of pending) {
     const composition = {'data-table':['table','input','button'], 'date-picker':['calendar','popover','button']}[module];
@@ -61,13 +64,25 @@ pub fn hydrate(family: String) {
       continue;
     }
     if (module === 'typography') {
-      const examples = cases.filter(c => c.family === module).map(c => read(path.join(upstream, `apps/v4/examples/aria/typography-${c.name}.tsx`)));
+      const names = new Set(cases.filter(c => c.family === module).map(c => c.name === 'api-table' ? 'table' : c.name));
+      const examples = [...names].map(name => read(path.join(upstream, `apps/v4/examples/aria/typography-${name}.tsx`)));
       write(path.join(ref,'typography.tsx'), examples.join('\n'));
       continue;
     }
     const base = module.startsWith('base-') ? 'base' : 'aria';
     const family = module.replace(/^base-/,'');
     let code = await transformStyle(read(path.join(registry, `bases/${base}/ui/${family}.tsx`)), {styleMap:map});
+    if (family === 'drawer') {
+      // The custom-overlay recipe composes Base primitives independently, but
+      // keeps the styled popup that DrawerContent normally supplies.
+      const source = new Project({useInMemoryFileSystem:true}).createSourceFile('drawer.tsx',code);
+      const popup = source.getFunctionOrThrow('DrawerContent').getDescendantsOfKind(SyntaxKind.JsxOpeningElement)
+        .find(node=>node.getTagNameNode().getText()==='DrawerPrimitive.Popup');
+      const classes = popup.getAttribute('className').getInitializer().getExpression().getArguments()
+        .filter(Node.isStringLiteral).map(node=>node.getLiteralText()).join(' ');
+      if (!classes) throw new Error('Missing upstream Drawer popup classes');
+      code += `\nexport const parityDrawerPopupClassName = ${quote(classes)};\n`;
+    }
     if (family === 'sidebar') {
       fs.copyFileSync(path.join(registry,'bases/aria/hooks/use-mobile.ts'),path.join(ref,'use-mobile.ts'));
       code = code.replace('@/registry/bases/aria/hooks/use-mobile','./use-mobile');
@@ -84,7 +99,7 @@ pub fn hydrate(family: String) {
 ${library==='hugeicons' ? "import {HugeiconsIcon} from '@hugeicons/react';" : ''}
 const icons = {${[...icons]}};
 export function IconPlaceholder({lucide,tabler,hugeicons,phosphor,remixicon,...props}) { const Icon = icons[${library}]; return ${library==='hugeicons' ? '<HugeiconsIcon icon={Icon} strokeWidth={2} {...props}/>' : `<Icon ${library==='phosphor'?'strokeWidth={2}':''} {...props}/>`}; }`);
-  write(path.join(ref, 'app.tsx'), `import {createRoot} from 'react-dom/client'; import * as React from 'react'; import * as Button from './button'; import {CalendarDate} from '@internationalized/date';
+  write(path.join(ref, 'app.tsx'), `import {createRoot} from 'react-dom/client'; import * as React from 'react'; import * as Button from './button'; import {CalendarDate} from '@internationalized/date'; import {Autocomplete, I18nProvider} from 'react-aria-components';
 ${families.map((f,i) => `import * as UI${i} from './${registryName(f)}';`).join('\n')}
 const family = document.body.dataset.family;
 createRoot(document.querySelector('main')).render(<>${families.map((f,i) => `{family === ${quote(f)} && <>${cases.filter(c => c.family === f).map(c => `<section data-case=${quote(c.id)}>${c.jsx.replaceAll('UI.',`UI${i}.`)}</section>`).join('\n')}</>}`).join('\n')}</>);`);
