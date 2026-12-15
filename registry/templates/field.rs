@@ -33,9 +33,19 @@ tv! {
 }
 
 pub fn field_set() -> html::HtmlElement<html::Fieldset, impl leptos::attr::Attribute, ()> {
+    field_set_with_class(None)
+}
+
+fn field_set_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Fieldset, impl leptos::attr::Attribute, ()> {
+    let base = field_style().set().classes();
     html::fieldset()
         .attr("data-slot", "field-set")
-        .class(field_style().set().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use field_style::Variant as FieldLegendVariant;
@@ -54,10 +64,21 @@ impl FieldLegendBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Legend, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Legend, impl leptos::attr::Attribute, ()> {
+        let base = field_style().variant(self.variant).legend().classes();
         html::legend()
             .attr("data-slot", "field-legend")
             .attr("data-variant", self.variant.as_str())
-            .class(field_style().variant(self.variant).legend().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -65,9 +86,19 @@ impl FieldLegendBuilder {
 }
 
 pub fn field_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    field_group_with_class(None)
+}
+
+fn field_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = field_style().group().classes();
     html::div()
         .attr("data-slot", "field-group")
-        .class(field_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use field_style::Orientation as FieldOrientation;
@@ -86,11 +117,22 @@ impl FieldBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = field_style().orientation(self.orientation).base().classes();
         html::div()
             .attr("role", "group")
             .attr("data-slot", "field")
             .attr("data-orientation", self.orientation.as_str())
-            .class(field_style().orientation(self.orientation).base().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -98,33 +140,83 @@ impl FieldBuilder {
 }
 
 pub fn field_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    field_content_with_class(None)
+}
+
+fn field_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = field_style().content().classes();
     html::div()
         .attr("data-slot", "field-content")
-        .class(field_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn field_label() -> html::HtmlElement<html::Label, impl leptos::attr::Attribute, ()> {
+    field_label_with_class(None)
+}
+
+fn field_label_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Label, impl leptos::attr::Attribute, ()> {
+    let base = field_style().label().classes();
     html::label()
         .attr("data-slot", "field-label")
-        .class(field_style().label().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn field_title() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    field_title_with_class(None)
+}
+
+fn field_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = field_style().title().classes();
     html::div()
         .attr("data-slot", "field-label")
-        .class(field_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn field_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    field_description_with_class(None)
+}
+
+fn field_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    let base = field_style().description().classes();
     html::p()
         .attr("data-slot", "field-description")
-        .class(field_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn field_separator() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    field_separator_with_class(None)
+}
+
+fn field_separator_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = field_style().separator().classes();
     html::div()
         .attr("data-slot", "field-separator")
-        .class(field_style().separator().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// The complete separator with its rule and optional centered label.
@@ -147,10 +239,20 @@ pub fn field_separator_with_content(content: Option<impl IntoView>) -> impl Into
 }
 
 pub fn field_error() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    field_error_with_class(None)
+}
+
+fn field_error_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = field_style().error().classes();
     html::div()
         .attr("role", "alert")
         .attr("data-slot", "field-error")
-        .class(field_style().error().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn field_errors(errors: impl IntoIterator<Item = String>) -> impl IntoView {
@@ -174,4 +276,108 @@ pub fn field_errors(errors: impl IntoIterator<Item = String>) -> impl IntoView {
         }
     };
     content.map(|content| field_error().child(content))
+}
+
+#[leptos::component]
+pub fn FieldSet(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_set_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldLegend(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<FieldLegendVariant>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = field_legend();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Field(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] orientation: Option<FieldOrientation>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = field();
+    if let Some(orientation) = orientation {
+        builder = builder.orientation(orientation);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldLabel(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_label_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldSeparator(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_separator_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldSeparatorWithContent(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    field_separator_with_content(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldError(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    field_error_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn FieldErrors(errors: Vec<String>) -> impl IntoView {
+    field_errors(errors)
 }

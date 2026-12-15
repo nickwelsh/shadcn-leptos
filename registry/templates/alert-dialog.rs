@@ -25,27 +25,67 @@ tv! {
 pub use alert_dialog_style::Size as AlertDialogSize;
 
 pub fn alert_dialog_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    alert_dialog_header_with_class(None)
+}
+
+fn alert_dialog_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = alert_dialog_style().header().classes();
     html::div()
         .attr("data-slot", "alert-dialog-header")
-        .class(alert_dialog_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn alert_dialog_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    alert_dialog_footer_with_class(None)
+}
+
+fn alert_dialog_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = alert_dialog_style().footer().classes();
     html::div()
         .attr("data-slot", "alert-dialog-footer")
-        .class(alert_dialog_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn alert_dialog_title() -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    alert_dialog_title_with_class(None)
+}
+
+fn alert_dialog_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    let base = alert_dialog_style().title().classes();
     html::h2()
         .attr("data-slot", "alert-dialog-title")
-        .class(alert_dialog_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn alert_dialog_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    alert_dialog_description_with_class(None)
+}
+
+fn alert_dialog_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    let base = alert_dialog_style().description().classes();
     html::p()
         .attr("data-slot", "alert-dialog-description")
-        .class(alert_dialog_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use super::dialog::{
@@ -114,9 +154,19 @@ impl AlertDialogBuilder {
 }
 
 pub fn alert_dialog_media() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    alert_dialog_media_with_class(None)
+}
+
+fn alert_dialog_media_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = alert_dialog_style().media().classes();
     html::div()
         .attr("data-slot", "alert-dialog-media")
-        .class(alert_dialog_style().media().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn alert_dialog_action(
@@ -148,9 +198,157 @@ pub fn alert_dialog_overlay(
     )
 }
 pub fn alert_dialog_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    alert_dialog_content_with_class(None)
+}
+
+fn alert_dialog_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = alert_dialog_style().base().classes();
     html::div()
         .attr("data-slot", "alert-dialog-content")
         .attr("data-size", "default")
         .attr("tabindex", "-1")
-        .class(alert_dialog_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn AlertDialogHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    alert_dialog_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    alert_dialog_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    alert_dialog_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    alert_dialog_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialog(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(into)] label: String,
+    #[prop(optional, into)] portal_target: Option<String>,
+    #[prop(optional)] size: Option<AlertDialogSize>,
+    #[prop(optional)] dismissable: Option<bool>,
+) -> impl IntoView {
+    let mut builder = alert_dialog(open, label);
+    if let Some(portal_target) = portal_target {
+        builder = builder.portal_target(portal_target);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(dismissable) = dismissable {
+        builder = builder.dismissable(dismissable);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogMedia(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    alert_dialog_media_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogAction(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    action: Callback<()>,
+    #[prop(optional)] variant: Option<super::button::ButtonVariant>,
+    #[prop(optional)] size: Option<super::button::ButtonSize>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional)] kind: Option<super::button::ButtonType>,
+) -> impl IntoView {
+    let mut builder = alert_dialog_action(open, move || action.run(()));
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogActionStayOpen(
+    #[prop(optional)] children: Option<Children>,
+    action: Callback<()>,
+    #[prop(optional)] variant: Option<super::button::ButtonVariant>,
+    #[prop(optional)] size: Option<super::button::ButtonSize>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional)] kind: Option<super::button::ButtonType>,
+) -> impl IntoView {
+    let mut builder = alert_dialog_action_stay_open(move || action.run(()));
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogOverlay(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    alert_dialog_overlay(open, label).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AlertDialogContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    alert_dialog_content_with_class(class).child(children.map(|children| children()))
 }

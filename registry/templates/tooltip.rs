@@ -290,3 +290,48 @@ impl TooltipBuilder {
             .child((trigger, bubble))
     }
 }
+
+#[leptos::component]
+pub fn Tooltip(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+    #[prop(optional, into)] anchor: Option<String>,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] open_delay: Option<u64>,
+    #[prop(optional)] close_delay: Option<u64>,
+    #[prop(optional)] timing: Option<TooltipTiming>,
+    #[prop(optional)] content: Option<AnyView>,
+    #[prop(optional)] placement: Option<super::preview_portal::PopupPlacement>,
+    #[prop(optional, into)] portal_target: Option<String>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = tooltip(label);
+    if let Some(anchor) = anchor {
+        builder = builder.anchor(anchor);
+    }
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(open_delay) = open_delay {
+        builder = builder.open_delay(open_delay);
+    }
+    if let Some(close_delay) = close_delay {
+        builder = builder.close_delay(close_delay);
+    }
+    if let Some(timing) = timing {
+        builder = builder.timing(timing);
+    }
+    if let Some(content) = content {
+        builder = builder.content(content);
+    }
+    if let Some(placement) = placement {
+        builder = builder.placement(placement);
+    }
+    if let Some(portal_target) = portal_target {
+        builder = builder.portal_target(portal_target);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

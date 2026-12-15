@@ -38,10 +38,21 @@ impl AvatarBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = avatar_style().size(self.size).base().classes();
         html::div()
             .attr("data-slot", "avatar")
             .attr("data-size", self.size.as_str())
-            .class(avatar_style().size(self.size).base().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -49,9 +60,19 @@ impl AvatarBuilder {
 }
 
 pub fn avatar_fallback() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    avatar_fallback_with_class(None)
+}
+
+fn avatar_fallback_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = avatar_style().fallback().classes();
     html::div()
         .attr("data-slot", "avatar-fallback")
-        .class(avatar_style().fallback().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// Delay fallback visibility from mount. The image peer rules still suppress it
@@ -77,21 +98,51 @@ pub fn avatar_fallback_delayed(
 }
 
 pub fn avatar_badge() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    avatar_badge_with_class(None)
+}
+
+fn avatar_badge_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = avatar_style().badge().classes();
     html::span()
         .attr("data-slot", "avatar-badge")
-        .class(avatar_style().badge().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn avatar_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    avatar_group_with_class(None)
+}
+
+fn avatar_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = avatar_style().group().classes();
     html::div()
         .attr("data-slot", "avatar-group")
-        .class(avatar_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn avatar_group_count() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    avatar_group_count_with_class(None)
+}
+
+fn avatar_group_count_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = avatar_style().group_count().classes();
     html::div()
         .attr("data-slot", "avatar-group-count")
-        .class(avatar_style().group_count().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn avatar_image(src: impl Into<String>, alt: impl Into<String>) -> impl IntoView {
@@ -116,4 +167,64 @@ pub fn avatar_image(src: impl Into<String>, alt: impl Into<String>) -> impl Into
         .class(avatar_style().image().classes())
         .on(leptos::ev::load, move |_| state.set("loaded"))
         .on(leptos::ev::error, move |_| state.set("error"))
+}
+
+#[leptos::component]
+pub fn Avatar(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] size: Option<AvatarSize>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = avatar();
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AvatarFallback(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    avatar_fallback_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AvatarFallbackDelayed(
+    #[prop(optional)] children: Option<Children>,
+    delay: std::time::Duration,
+) -> impl IntoView {
+    avatar_fallback_delayed(delay).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AvatarBadge(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    avatar_badge_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AvatarGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    avatar_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AvatarGroupCount(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    avatar_group_count_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AvatarImage(#[prop(into)] src: String, #[prop(into)] alt: String) -> impl IntoView {
+    avatar_image(src, alt)
 }

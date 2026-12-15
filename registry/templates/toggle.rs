@@ -132,3 +132,47 @@ impl ToggleBuilder {
             }))
     }
 }
+
+#[leptos::component]
+pub fn Toggle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] button_type: Option<Signal<ToggleButtonType>>,
+    #[prop(optional)] on_press: Option<Box<dyn Fn(&PressEvent) + Send + Sync>>,
+    #[prop(optional)] variant: Option<ToggleVariant>,
+    #[prop(optional)] size: Option<ToggleSize>,
+    #[prop(optional, into)] default_selected: Option<Signal<bool>>,
+    #[prop(optional, into)] selected: Option<Signal<bool>>,
+    #[prop(optional)] on_change: Option<Callback<bool>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = toggle();
+    if let Some(button_type) = button_type {
+        builder = builder.button_type(button_type);
+    }
+    if let Some(on_press) = on_press {
+        builder = builder.on_press(on_press);
+    }
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(default_selected) = default_selected {
+        builder = builder.default_selected(default_selected);
+    }
+    if let Some(selected) = selected {
+        builder = builder.selected(selected);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

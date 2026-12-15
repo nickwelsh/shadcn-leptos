@@ -343,3 +343,19 @@ fn custom_scroll_area(
                     })),
         ))
 }
+
+#[leptos::component]
+pub fn ScrollArea(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] scrollbar: Option<ScrollBar>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = scroll_area();
+    if let Some(scrollbar) = scrollbar {
+        builder = builder.scrollbar(scrollbar);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

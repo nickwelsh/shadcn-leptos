@@ -89,19 +89,28 @@ impl AttachmentBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = attachment_style()
+            .size(self.size)
+            .orientation(self.orientation)
+            .state(self.state)
+            .base()
+            .classes();
         html::div()
             .attr("data-slot", "attachment")
             .attr("data-size", self.size.as_str())
             .attr("data-orientation", self.orientation.as_str())
             .attr("data-state", self.state.as_str())
-            .class(
-                attachment_style()
-                    .size(self.size)
-                    .orientation(self.orientation)
-                    .state(self.state)
-                    .base()
-                    .classes(),
-            )
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -124,10 +133,21 @@ impl AttachmentMediaBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = attachment_style().variant(self.variant).media().classes();
         html::div()
             .attr("data-slot", "attachment-media")
             .attr("data-variant", self.variant.as_str())
-            .class(attachment_style().variant(self.variant).media().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -135,43 +155,103 @@ impl AttachmentMediaBuilder {
 }
 
 pub fn attachment_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    attachment_content_with_class(None)
+}
+
+fn attachment_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().content().classes();
     html::div()
         .attr("data-slot", "attachment-content")
-        .class(attachment_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn attachment_title() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    attachment_title_with_class(None)
+}
+
+fn attachment_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().title().classes();
     html::span()
         .attr("data-slot", "attachment-title")
-        .class(attachment_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn attachment_description() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    attachment_description_with_class(None)
+}
+
+fn attachment_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().description().classes();
     html::span()
         .attr("data-slot", "attachment-description")
-        .class(attachment_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn attachment_actions() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    attachment_actions_with_class(None)
+}
+
+fn attachment_actions_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().actions().classes();
     html::div()
         .attr("data-slot", "attachment-actions")
-        .class(attachment_style().actions().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn attachment_action() -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    attachment_action_with_class(None)
+}
+
+fn attachment_action_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().action().classes();
     html::button()
         .attr("data-slot", "attachment-action")
         .attr("data-variant", "ghost")
         .attr("data-size", "icon-xs")
         .attr("type", "button")
-        .class(attachment_style().action().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn attachment_trigger() -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    attachment_trigger_with_class(None)
+}
+
+fn attachment_trigger_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().trigger().classes();
     html::button()
         .attr("data-slot", "attachment-trigger")
         .attr("type", "button")
-        .class(attachment_style().trigger().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// Replace the trigger root; button-specific attributes are deliberately not added.
@@ -191,22 +271,147 @@ pub fn attachment_action_with(
     variant: AttachmentActionVariant,
     size: AttachmentActionSize,
 ) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    attachment_action_with_with_class(variant, size, None)
+}
+
+fn attachment_action_with_with_class(
+    variant: AttachmentActionVariant,
+    size: AttachmentActionSize,
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style()
+        .action_variant(variant)
+        .action_size(size)
+        .configurable_action()
+        .classes();
     html::button()
         .attr("data-slot", "attachment-action")
         .attr("data-variant", variant.as_str())
         .attr("data-size", size.as_str())
         .attr("type", "button")
-        .class(
-            attachment_style()
-                .action_variant(variant)
-                .action_size(size)
-                .configurable_action()
-                .classes(),
-        )
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn attachment_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    attachment_group_with_class(None)
+}
+
+fn attachment_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = attachment_style().group().classes();
     html::div()
         .attr("data-slot", "attachment-group")
-        .class(attachment_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn Attachment(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] size: Option<AttachmentSize>,
+    #[prop(optional)] orientation: Option<AttachmentOrientation>,
+    #[prop(optional)] state: Option<AttachmentState>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = attachment();
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(orientation) = orientation {
+        builder = builder.orientation(orientation);
+    }
+    if let Some(state) = state {
+        builder = builder.state(state);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentMedia(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<AttachmentMediaVariant>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = attachment_media();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentActions(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_actions_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentAction(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_action_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentTrigger(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_trigger_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentActionWith(
+    #[prop(optional)] children: Option<Children>,
+    variant: AttachmentActionVariant,
+    size: AttachmentActionSize,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_action_with_with_class(variant, size, class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AttachmentGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    attachment_group_with_class(class).child(children.map(|children| children()))
 }

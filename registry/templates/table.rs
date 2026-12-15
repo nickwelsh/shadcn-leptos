@@ -19,11 +19,21 @@ tv! {
 }
 
 pub fn table() -> html::HtmlElement<html::Table, impl leptos::attr::Attribute, ()> {
+    table_with_class(None)
+}
+
+fn table_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Table, impl leptos::attr::Attribute, ()> {
+    let base = table_style().base().classes();
     html::table()
         .attr("data-slot", "table")
         .attr("role", "grid")
         .tabindex(0)
-        .class(table_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
         .on(leptos::ev::focus, |e| {
             let table = event_target::<leptos::web_sys::HtmlElement>(&e);
             if let Ok(Some(row)) = table.query_selector("tbody tr") {
@@ -421,57 +431,227 @@ impl<At: leptos::attr::Attribute> TableBuilder<At> {
 }
 
 pub fn table_header() -> html::HtmlElement<html::Thead, impl leptos::attr::Attribute, ()> {
+    table_header_with_class(None)
+}
+
+fn table_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Thead, impl leptos::attr::Attribute, ()> {
+    let base = table_style().header().classes();
     html::thead()
         .attr("data-slot", "table-header")
-        .class(table_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_body() -> html::HtmlElement<html::Tbody, impl leptos::attr::Attribute, ()> {
+    table_body_with_class(None)
+}
+
+fn table_body_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Tbody, impl leptos::attr::Attribute, ()> {
+    let base = table_style().body().classes();
     html::tbody()
         .attr("data-slot", "table-body")
-        .class(table_style().body().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_footer() -> html::HtmlElement<html::Tfoot, impl leptos::attr::Attribute, ()> {
+    table_footer_with_class(None)
+}
+
+fn table_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Tfoot, impl leptos::attr::Attribute, ()> {
+    let base = table_style().footer().classes();
     html::tfoot()
         .attr("data-slot", "table-footer")
-        .class(table_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_row() -> html::HtmlElement<html::Tr, impl leptos::attr::Attribute, ()> {
+    table_row_with_class(None)
+}
+
+fn table_row_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Tr, impl leptos::attr::Attribute, ()> {
+    let base = table_style().row().classes();
     html::tr()
         .attr("data-slot", "table-row")
-        .class(table_style().row().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_head() -> html::HtmlElement<html::Th, impl leptos::attr::Attribute, ()> {
+    table_head_with_class(None)
+}
+
+fn table_head_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Th, impl leptos::attr::Attribute, ()> {
+    let base = table_style().head().classes();
     html::th()
         .attr("data-slot", "table-head")
-        .class(table_style().head().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_cell() -> html::HtmlElement<html::Td, impl leptos::attr::Attribute, ()> {
+    table_cell_with_class(None)
+}
+
+fn table_cell_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Td, impl leptos::attr::Attribute, ()> {
+    let base = table_style().cell().classes();
     html::td()
         .attr("data-slot", "table-cell")
-        .class(table_style().cell().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_caption() -> html::HtmlElement<html::Caption, impl leptos::attr::Attribute, ()> {
+    table_caption_with_class(None)
+}
+
+fn table_caption_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Caption, impl leptos::attr::Attribute, ()> {
+    let base = table_style().caption().classes();
     html::caption()
         .attr("data-slot", "table-caption")
-        .class(table_style().caption().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// Caption a figure containing the table container, instead of the native table itself.
 pub fn table_figure_caption()
 -> html::HtmlElement<html::Figcaption, impl leptos::attr::Attribute, ()> {
+    table_figure_caption_with_class(None)
+}
+
+fn table_figure_caption_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Figcaption, impl leptos::attr::Attribute, ()> {
+    let base = table_style().caption().classes();
     html::figcaption()
         .attr("data-slot", "table-caption")
-        .class(table_style().caption().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn table_container() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    table_container_with_class(None)
+}
+
+fn table_container_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = table_style().container().classes();
     html::div()
         .attr("data-slot", "table-container")
-        .class(table_style().container().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn Table(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableBody(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_body_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableRow(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_row_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableHead(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_head_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableCell(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_cell_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableCaption(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_caption_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableFigureCaption(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_figure_caption_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TableContainer(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    table_container_with_class(class).child(children.map(|children| children()))
 }

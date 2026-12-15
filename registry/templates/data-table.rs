@@ -271,3 +271,41 @@ impl DataTableBuilder {
             ))
     }
 }
+
+#[leptos::component]
+pub fn DataTable(
+    #[prop(into)] label: String,
+    columns: Vec<String>,
+    #[prop(optional)] selection_mode: Option<TableSelectionMode>,
+    #[prop(optional, into)] selected_keys: Option<Signal<Vec<String>>>,
+    #[prop(optional)] on_selection_change: Option<Callback<Vec<String>>>,
+    #[prop(optional, into)] hidden_columns: Option<Signal<Vec<usize>>>,
+    #[prop(optional)] cell: Option<Callback<(usize, usize, String), AnyView>>,
+    #[prop(optional)] actions: Option<Callback<(usize, Vec<String>), AnyView>>,
+    #[prop(optional)] page_size: Option<usize>,
+    rows: Vec<Vec<String>>,
+) -> impl IntoView {
+    let mut builder = data_table(label, columns);
+    if let Some(selection_mode) = selection_mode {
+        builder = builder.selection_mode(selection_mode);
+    }
+    if let Some(selected_keys) = selected_keys {
+        builder = builder.selected_keys(selected_keys);
+    }
+    if let Some(on_selection_change) = on_selection_change {
+        builder = builder.on_selection_change(move |a| on_selection_change.run(a));
+    }
+    if let Some(hidden_columns) = hidden_columns {
+        builder = builder.hidden_columns(hidden_columns);
+    }
+    if let Some(cell) = cell {
+        builder = builder.cell(move |a, b, c| cell.run((a, b, c)));
+    }
+    if let Some(actions) = actions {
+        builder = builder.actions(move |a, b| actions.run((a, b)));
+    }
+    if let Some(page_size) = page_size {
+        builder = builder.page_size(page_size);
+    }
+    builder.rows(rows)
+}

@@ -109,6 +109,14 @@ pub fn navigation_menu() -> html::HtmlElement<html::Nav, impl leptos::attr::Attr
 pub fn navigation_menu_aligned(
     align: NavigationMenuAlign,
 ) -> html::HtmlElement<html::Nav, impl leptos::attr::Attribute, ()> {
+    navigation_menu_aligned_with_class(align, None)
+}
+
+fn navigation_menu_aligned_with_class(
+    align: NavigationMenuAlign,
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Nav, impl leptos::attr::Attribute, ()> {
+    let base = navigation_menu_style().base().classes();
     html::nav()
         .attr("data-slot", "navigation-menu")
         .attr(
@@ -119,7 +127,10 @@ pub fn navigation_menu_aligned(
                 NavigationMenuAlign::End => "end",
             },
         )
-        .class(navigation_menu_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
         .on(leptos::ev::keydown, move |event| {
             use leptos::wasm_bindgen::JsCast;
             let Some(target) = event
@@ -177,15 +188,35 @@ pub fn navigation_menu_indicator() -> impl IntoView {
 }
 
 pub fn navigation_menu_list() -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    navigation_menu_list_with_class(None)
+}
+
+fn navigation_menu_list_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    let base = navigation_menu_style().list().classes();
     html::ul()
         .attr("data-slot", "navigation-menu-list")
-        .class(navigation_menu_style().list().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn navigation_menu_item() -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    navigation_menu_item_with_class(None)
+}
+
+fn navigation_menu_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    let base = navigation_menu_style().item().classes();
     html::li()
         .attr("data-slot", "navigation-menu-item")
-        .class(navigation_menu_style().item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn navigation_menu_link() -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
@@ -195,18 +226,39 @@ pub fn navigation_menu_link() -> html::HtmlElement<html::A, impl leptos::attr::A
 pub fn navigation_menu_active_link(
     active: impl Into<Signal<bool>>,
 ) -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+    navigation_menu_active_link_with_class(active, None)
+}
+
+fn navigation_menu_active_link_with_class(
+    active: impl Into<Signal<bool>>,
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+    let base = navigation_menu_style().link().classes();
     let active = active.into();
     html::a()
         .attr("data-slot", "navigation-menu-link")
         .attr("data-active", move || active.get().then_some(""))
         .attr("aria-current", move || active.get().then_some("page"))
-        .class(navigation_menu_style().link().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn navigation_menu_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    navigation_menu_content_with_class(None)
+}
+
+fn navigation_menu_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = navigation_menu_style().content().classes();
     html::div()
         .attr("data-slot", "navigation-menu-content")
-        .class(navigation_menu_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn navigation_menu_disclosure(
@@ -417,4 +469,69 @@ pub fn navigation_menu_disclosure(
                         .child(navigation_menu_content().child(content)),
                 ),
         ))
+}
+
+#[leptos::component]
+pub fn NavigationMenu(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    navigation_menu().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuAligned(
+    #[prop(optional)] children: Option<Children>,
+    align: NavigationMenuAlign,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    navigation_menu_aligned_with_class(align, class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuIndicator() -> impl IntoView {
+    navigation_menu_indicator()
+}
+
+#[leptos::component]
+pub fn NavigationMenuList(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    navigation_menu_list_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    navigation_menu_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuLink(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    navigation_menu_link().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuActiveLink(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] active: Signal<bool>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    navigation_menu_active_link_with_class(active, class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    navigation_menu_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn NavigationMenuDisclosure(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    navigation_menu_disclosure(label, children.map(|children| children()))
 }

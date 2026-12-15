@@ -1,6 +1,6 @@
 # shadcn-leptos
 
-Install editable UI components in a Leptos 0.8 app. The registry includes 67 component families and compositions across eight shadcn/Create styles and the Intent UI preset. Components use lowercase Leptos builders, native HTML or Leptos Aria primitives, and one slotted `tailwind_variants::tv!` recipe per family.
+Install editable UI components in a Leptos 0.8 app. The registry includes 67 component families and compositions across eight shadcn/Create styles and the Intent UI preset. Use PascalCase component tags in `view!` or lowercase Leptos builders. Both use the same native HTML or Leptos Aria primitives and Tailwind recipes.
 
 ## Install and initialize
 
@@ -46,6 +46,46 @@ shadcn-leptos add --all
 
 ## Use the components
 
+Use PascalCase tags from the same `components::ui` modules as the builders. Compound components accept nested tags: for example, `DialogTrigger` and `DialogClose` share their enclosing `Dialog`'s open state.
+
+```rust
+use crate::components::ui::{
+    card::{Card, CardContent, CardHeader, CardTitle},
+    dialog::{Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger},
+    select::{Select, SelectItem},
+};
+use leptos::prelude::*;
+
+pub fn settings() -> impl IntoView {
+    view! {
+        <Card class="max-w-sm">
+            <CardHeader><CardTitle>"Settings"</CardTitle></CardHeader>
+            <CardContent>
+                <Dialog>
+                    <DialogTrigger>"Edit preferences"</DialogTrigger>
+                    <DialogContent label="Preferences">
+                        <DialogTitle>"Preferences"</DialogTitle>
+                        <Select id="timezone" label="Time zone" default_value="utc">
+                            <SelectItem slot value="utc" label="UTC"/>
+                            <SelectItem slot value="local" label="Local time"/>
+                        </Select>
+                        <DialogClose>"Done"</DialogClose>
+                    </DialogContent>
+                </Dialog>
+            </CardContent>
+        </Card>
+    }
+}
+```
+
+When moving from React, use `snake_case` props, Rust enum variants (`variant=ButtonVariant::Outline`), and signals for reactive values. Use `Callback::new(...)` for typed change callbacks, `on:click` for a DOM event, and `attr:id`, `attr:href`, or `attr:aria-label` for attributes that aren't component props. Use `class` where the tag exposes it. These attributes attach to the rendered root, so use a concrete part rather than a provider when you need a DOM target.
+
+Some components generate their own trigger, popup, or items. Dropdown Menu and Popover take the trigger's accessible `label` and nest the popup body. Context Menu and Hover Card take a `trigger` view as a prop (`trigger=view! { … }.into_any()`). Sheet, Drawer, and Alert Dialog take an explicit `RwSignal<bool>` for their open state. Data Table, Chart, Carousel, and Resizable accept typed collections. Select accepts either `SelectItem` slots or its existing `options`/`entries` props. Stable IDs and accessible labels are explicit where the widget needs them. These are the Rust registry's APIs; the tags do not add React's `asChild` or upstream parts that the registry does not implement.
+
+New installs include the tags. The CLI preserves existing component files, so rerunning `add` won't overwrite a customized builder-only file to add its tags. See the [compile-tested catalog](tests/fixture/src/view_catalog.rs) for one `view!` example per family.
+
+### Builder syntax
+
 ```rust
 use crate::components::ui::{
     button::{button, ButtonSize, ButtonVariant},
@@ -76,7 +116,7 @@ pub fn fruit_picker() -> impl IntoView {
 }
 ```
 
-The lowercase functions are this library’s builder entry points. Configure the props, then finish Button with `.child(...)` or Select with `.options(...)`. The result can be returned directly or passed to an element’s `.child(...)`. Button accepts a tuple for multiple children, such as `.child((icon, "Save"))`. `Button` and `Select` also work as component tags inside `view!`. [Leptos view builder syntax](https://book.leptos.dev/view/builder.html#using-components-with-the-builder-syntax)
+The lowercase functions are this library’s builder entry points. Configure the props, then finish Button with `.child(...)` or Select with `.options(...)`. The result can be returned directly or passed to an element’s `.child(...)`. Button accepts a tuple for multiple children, such as `.child((icon, "Save"))`. Use `{builder_result}` to embed an existing builder view or an advanced configuration inside `view!`. [Leptos view builder syntax](https://book.leptos.dev/view/builder.html#using-components-with-the-builder-syntax)
 
 Button exposes the six upstream variants and eight sizes. Use `.href(...)` for a native anchor; omitting it preserves button semantics. Select supports default and small triggers, controlled or uncontrolled selection, disabled options, keyboard navigation, label type-ahead, focus restoration, and named form values. Its `id` stays stable across server rendering and hydration. Give each option a unique value. Use `SelectItem` for grouped or rich entries and `.multiple(true)` for multiple selection.
 
@@ -122,7 +162,7 @@ After changing to a new icon, run `ICONIFY_PREPARE=true cargo check` with the ap
 
 ## Verification
 
-`cargo test --locked` checks preset installation, workspace selection, source preservation, and generation for all eight styles and five icon families. `bash tests/check-components.sh` also compiles each component as the only requested install, so `add --all` cannot hide a missing dependency. The browser fixture starts as a fresh Leptos package, installs components with the CLI, renders on the server, compiles a hydration build and Tailwind CSS, and exercises the hydrated controls in Chromium, including keyboard navigation, menus and dialogs, combobox selection, notifications, date selection, resizing, questionnaire submission, and table filtering.
+`cargo test --locked` checks preset installation, workspace selection, source preservation, and generation for all eight styles and five icon families. `bash tests/check-components.sh` checks the `view!` catalog on the server and for WASM hydration, then compiles each component as the only requested install so `add --all` cannot hide a missing dependency. The browser fixture starts as a fresh Leptos package, installs components with the CLI, renders on the server, compiles a hydration build and Tailwind CSS, and exercises the hydrated controls in Chromium, including keyboard navigation, menus and dialogs, combobox selection, notifications, date selection, resizing, questionnaire submission, and table filtering.
 
 To repeat the browser check, install the `wasm32-unknown-unknown` target, make a matching `wasm-bindgen` CLI available (0.2.129 for the pinned Aria dependencies), then run:
 

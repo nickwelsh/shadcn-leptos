@@ -10,7 +10,18 @@ cargo build --locked --bin shadcn-leptos
 cli="$CARGO_TARGET_DIR/debug/shadcn-leptos"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-if [[ $# == 0 ]]; then mapfile -t components < <("$cli" list); else components=("$@"); fi
+if [[ $# == 0 ]]; then
+  app="$tmp/full-catalog"
+  cp -R tests/fixture "$app"
+  "$cli" -C "$app" init --preset b1a0RuodW >/dev/null
+  "$cli" -C "$app" add --all >/dev/null
+  # The fixture exercises the consumer-facing view! syntax, not just macro definitions.
+  cargo test --quiet --lib --features ssr --manifest-path "$app/Cargo.toml"
+  cargo check --quiet --lib --target wasm32-unknown-unknown --features hydrate --manifest-path "$app/Cargo.toml"
+  mapfile -t components < <("$cli" list)
+else
+  components=("$@")
+fi
 failed=0
 for component in "${components[@]}"; do
   app="$tmp/$component"

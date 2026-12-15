@@ -103,3 +103,26 @@ impl SeparatorBuilder {
         }
     }
 }
+
+#[leptos::component]
+pub fn Separator(
+    #[prop(optional, into)] decorative: Option<Signal<bool>>,
+    #[prop(optional, into)] orientation: Option<Signal<&'static str>>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = separator();
+    if let Some(decorative) = decorative {
+        builder = builder.decorative(decorative);
+    }
+    if let Some(orientation) = orientation {
+        builder = builder.orientation(orientation);
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.render()
+}

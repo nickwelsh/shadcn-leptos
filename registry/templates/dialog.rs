@@ -18,27 +18,67 @@ tv! {
 }
 
 pub fn dialog_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    dialog_header_with_class(None)
+}
+
+fn dialog_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = dialog_style().header().classes();
     html::div()
         .attr("data-slot", "dialog-header")
-        .class(dialog_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dialog_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    dialog_footer_with_class(None)
+}
+
+fn dialog_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = dialog_style().footer().classes();
     html::div()
         .attr("data-slot", "dialog-footer")
-        .class(dialog_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dialog_title() -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    dialog_title_with_class(None)
+}
+
+fn dialog_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    let base = dialog_style().title().classes();
     html::h2()
         .attr("data-slot", "dialog-title")
-        .class(dialog_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dialog_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    dialog_description_with_class(None)
+}
+
+fn dialog_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    let base = dialog_style().description().classes();
     html::p()
         .attr("data-slot", "dialog-description")
-        .class(dialog_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dialog_trigger(open: RwSignal<bool>) -> super::button::ButtonProps {
@@ -110,7 +150,16 @@ impl DialogBuilder {
     }
 
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
+        self.child_with_class(child, None)
+    }
+
+    fn child_with_class(
+        self,
+        child: impl IntoView + 'static,
+        class: Option<Signal<String>>,
+    ) -> impl IntoView {
         let open = self.open;
+        let base = dialog_style().base().classes();
         let close = self
             .show_close_button
             .then(|| icon_close(open, "dialog-close", dialog_style().close().classes()));
@@ -127,7 +176,10 @@ impl DialogBuilder {
         .child(
             html::div()
                 .attr("data-slot", "dialog-content")
-                .class(dialog_style().base().classes())
+                .class(move || match class {
+                    Some(class) => tailwind_variants::cn!(&base, class.get()),
+                    None => base.clone(),
+                })
                 .child(
                     html::section()
                         .attr("data-slot", "dialog")
@@ -165,10 +217,20 @@ pub fn dialog_overlay(
     )
 }
 pub fn dialog_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    dialog_content_with_class(None)
+}
+
+fn dialog_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = dialog_style().base().classes();
     html::div()
         .attr("data-slot", "dialog-content")
         .attr("tabindex", "-1")
-        .class(dialog_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub(super) fn modal_surface_with(
@@ -387,4 +449,163 @@ pub(super) fn modal_surface_with(
                 });
             }
         })
+}
+
+#[leptos::component]
+pub fn DialogHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dialog_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DialogFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dialog_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DialogTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dialog_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DialogDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dialog_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[derive(Clone, Copy)]
+struct DialogState(RwSignal<bool>);
+
+/// Scope a trigger, modal content and close buttons to the same open signal.
+#[leptos::component]
+pub fn Dialog(
+    children: Children,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] default_open: bool,
+) -> impl IntoView {
+    Unsuspend::new(move || {
+        let owner = Owner::new();
+        let view = owner.with(|| {
+            provide_context(DialogState(
+                open.unwrap_or_else(|| RwSignal::new(default_open)),
+            ));
+            children()
+        });
+        leptos::tachys::reactive_graph::OwnedView::new_with_owner(view, owner)
+    })
+}
+
+#[leptos::component]
+pub fn DialogTrigger(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] variant: Option<super::button::ButtonVariant>,
+    #[prop(optional)] size: Option<super::button::ButtonSize>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional)] kind: Option<super::button::ButtonType>,
+) -> impl IntoView {
+    let mut builder = dialog_trigger(open.unwrap_or_else(|| expect_context::<DialogState>().0));
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DialogClose(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] variant: Option<super::button::ButtonVariant>,
+    #[prop(optional)] size: Option<super::button::ButtonSize>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional)] kind: Option<super::button::ButtonType>,
+) -> impl IntoView {
+    let mut builder = dialog_close(open.unwrap_or_else(|| expect_context::<DialogState>().0));
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DialogContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(into)] label: String,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional, into)] portal_target: Option<String>,
+    #[prop(optional, into)] overlay_class: Option<String>,
+    #[prop(optional)] dismissable: Option<bool>,
+    #[prop(optional)] show_close_button: Option<bool>,
+) -> impl IntoView {
+    let mut builder = dialog(
+        open.unwrap_or_else(|| expect_context::<DialogState>().0),
+        label,
+    );
+    if let Some(portal_target) = portal_target {
+        builder = builder.portal_target(portal_target);
+    }
+    if let Some(overlay_class) = overlay_class {
+        builder = builder.overlay_class(overlay_class);
+    }
+    if let Some(dismissable) = dismissable {
+        builder = builder.dismissable(dismissable);
+    }
+    if let Some(show_close_button) = show_close_button {
+        builder = builder.show_close_button(show_close_button);
+    }
+    builder.child_with_class(children.map(|children| children()), class)
+}
+
+#[leptos::component]
+pub fn DialogOverlay(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    dialog_overlay(open, label).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DialogPanel(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dialog_content_with_class(class).child(children.map(|children| children()))
 }

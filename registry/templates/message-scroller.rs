@@ -16,10 +16,20 @@ tv! {
 }
 
 pub fn message_scroller_item() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_scroller_item_with_class(None)
+}
+
+fn message_scroller_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_scroller_style().item().classes();
     html::div()
         .attr("data-slot", "message-scroller-item")
         .attr("data-scroll-anchor", "false")
-        .class(message_scroller_style().item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -167,12 +177,23 @@ pub fn message_scroller_message(
 pub fn message_scroller_content(
     controller: MessageScrollController,
 ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_scroller_content_with_class(controller, None)
+}
+
+fn message_scroller_content_with_class(
+    controller: MessageScrollController,
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_scroller_style().content().classes();
     html::div()
         .node_ref(controller.content)
         .attr("data-slot", "message-scroller-content")
         .attr("role", "log")
         .attr("aria-relevant", "additions")
-        .class(message_scroller_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn message_scroller_button(
     controller: MessageScrollController,
@@ -349,4 +370,67 @@ impl MessageScrollerBuilder {
             .child((viewport, self.show_button.then_some(button)))
             .into_any()
     }
+}
+
+#[leptos::component]
+pub fn MessageScrollerItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_scroller_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageScrollerMessage(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] id: String,
+) -> impl IntoView {
+    message_scroller_message(id).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageScrollerContent(
+    #[prop(optional)] children: Option<Children>,
+    controller: MessageScrollController,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_scroller_content_with_class(controller, class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageScrollerButton(
+    controller: MessageScrollController,
+    edge: ScrollEdge,
+) -> impl IntoView {
+    message_scroller_button(controller, edge)
+}
+
+#[leptos::component]
+pub fn MessageScroller(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+    #[prop(optional)] controller: Option<MessageScrollController>,
+    #[prop(optional)] show_button: Option<bool>,
+    #[prop(optional)] default_scroll_position: Option<ScrollEdge>,
+    #[prop(optional)] button_direction: Option<ScrollEdge>,
+    #[prop(optional)] auto_scroll: Option<bool>,
+) -> impl IntoView {
+    let mut builder = message_scroller(label);
+    if let Some(controller) = controller {
+        builder = builder.controller(controller);
+    }
+    if let Some(show_button) = show_button {
+        builder = builder.show_button(show_button);
+    }
+    if let Some(default_scroll_position) = default_scroll_position {
+        builder = builder.default_scroll_position(default_scroll_position);
+    }
+    if let Some(button_direction) = button_direction {
+        builder = builder.button_direction(button_direction);
+    }
+    if let Some(auto_scroll) = auto_scroll {
+        builder = builder.auto_scroll(auto_scroll);
+    }
+    builder.child(children.map(|children| children()))
 }

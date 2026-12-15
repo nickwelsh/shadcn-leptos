@@ -640,12 +640,22 @@ pub fn toast_viewport_part(
         })
 }
 pub fn toast_root() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    toast_root_with_class(None)
+}
+
+fn toast_root_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = toast_style().notification().classes();
     html::div()
         .attr("data-slot", "toast")
         .attr("role", "dialog")
         .attr("aria-modal", "false")
         .attr("tabindex", "0")
-        .class(toast_style().notification().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn toast_close(queue: ToastQueue, key: impl Into<String>) -> impl IntoView {
     let key = key.into();
@@ -658,19 +668,49 @@ pub fn toast_close(queue: ToastQueue, key: impl Into<String>) -> impl IntoView {
         .child(icon(TOAST_CLOSE, String::new()))
 }
 pub fn toast_title() -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    toast_title_with_class(None)
+}
+
+fn toast_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    let base = toast_style().title().classes();
     html::h2()
         .attr("data-slot", "toast-title")
-        .class(toast_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn toast_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    toast_description_with_class(None)
+}
+
+fn toast_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    let base = toast_style().message().classes();
     html::p()
         .attr("data-slot", "toast-description")
-        .class(toast_style().message().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn toast_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    toast_content_with_class(None)
+}
+
+fn toast_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = toast_style().content().classes();
     html::div()
         .attr("data-slot", "toast-content")
-        .class(toast_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn toast_action(
     action: ToastAction,
@@ -702,4 +742,87 @@ pub(super) fn toast_actions(
                 .add_any_attr(leptos::attr::custom::custom_attribute("data-cancel", ""))
         }),
     )
+}
+
+#[leptos::component]
+pub fn Toaster(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] manager: Option<Notifications>,
+    #[prop(optional)] position: Option<ToastPosition>,
+    #[prop(optional)] close_button: Option<bool>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = toaster();
+    if let Some(manager) = manager {
+        builder = builder.manager(manager);
+    }
+    if let Some(position) = position {
+        builder = builder.position(position);
+    }
+    if let Some(close_button) = close_button {
+        builder = builder.close_button(close_button);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToastStatusIcon(status: ToastStatus) -> impl IntoView {
+    toast_status_icon(status)
+}
+
+#[leptos::component]
+pub fn ToastViewportPart(
+    #[prop(optional)] children: Option<Children>,
+    queue: ToastQueue,
+) -> impl IntoView {
+    toast_viewport_part(queue).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToastRoot(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    toast_root_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToastClose(queue: ToastQueue, #[prop(into)] key: String) -> impl IntoView {
+    toast_close(queue, key)
+}
+
+#[leptos::component]
+pub fn ToastTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    toast_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToastDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    toast_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToastContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    toast_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToastAction(
+    action: ToastAction,
+    queue: ToastQueue,
+    #[prop(into)] key: String,
+) -> impl IntoView {
+    toast_action(action, queue, key)
 }

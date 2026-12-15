@@ -147,3 +147,51 @@ impl CheckboxBuilder {
             ))
     }
 }
+
+#[leptos::component]
+pub fn Checkbox(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] name: Option<String>,
+    #[prop(optional, into)] value: Option<String>,
+    #[prop(optional, into)] required: Option<Signal<bool>>,
+    #[prop(optional, into)] default_selected: Option<Signal<bool>>,
+    #[prop(optional, into)] selected: Option<Signal<bool>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] read_only: Option<Signal<bool>>,
+    #[prop(optional, into)] indeterminate: Option<Signal<bool>>,
+    #[prop(optional)] on_change: Option<Callback<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = checkbox();
+    if let Some(name) = name {
+        builder = builder.name(name);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(required) = required {
+        builder = builder.required(required);
+    }
+    if let Some(default_selected) = default_selected {
+        builder = builder.default_selected(default_selected);
+    }
+    if let Some(selected) = selected {
+        builder = builder.selected(selected);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(read_only) = read_only {
+        builder = builder.read_only(read_only);
+    }
+    if let Some(indeterminate) = indeterminate {
+        builder = builder.indeterminate(indeterminate);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

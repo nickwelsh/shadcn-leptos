@@ -22,15 +22,35 @@ tv! {
 }
 
 pub fn empty() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    empty_with_class(None)
+}
+
+fn empty_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = empty_style().base().classes();
     html::div()
         .attr("data-slot", "empty")
-        .class(empty_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn empty_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    empty_header_with_class(None)
+}
+
+fn empty_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = empty_style().header().classes();
     html::div()
         .attr("data-slot", "empty-header")
-        .class(empty_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use empty_style::Variant as EmptyMediaVariant;
@@ -49,10 +69,21 @@ impl EmptyMediaBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = empty_style().variant(self.variant).media().classes();
         html::div()
             .attr("data-slot", "empty-icon")
             .attr("data-variant", self.variant.as_str())
-            .class(empty_style().variant(self.variant).media().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -60,19 +91,104 @@ impl EmptyMediaBuilder {
 }
 
 pub fn empty_title() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    empty_title_with_class(None)
+}
+
+fn empty_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = empty_style().title().classes();
     html::div()
         .attr("data-slot", "empty-title")
-        .class(empty_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn empty_description() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    empty_description_with_class(None)
+}
+
+fn empty_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = empty_style().description().classes();
     html::div()
         .attr("data-slot", "empty-description")
-        .class(empty_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn empty_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    empty_content_with_class(None)
+}
+
+fn empty_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = empty_style().content().classes();
     html::div()
         .attr("data-slot", "empty-content")
-        .class(empty_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn Empty(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    empty_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn EmptyHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    empty_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn EmptyMedia(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<EmptyMediaVariant>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = empty_media();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn EmptyTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    empty_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn EmptyDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    empty_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn EmptyContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    empty_content_with_class(class).child(children.map(|children| children()))
 }

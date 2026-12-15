@@ -39,3 +39,16 @@ impl AspectRatioBuilder {
             .child(children())
     }
 }
+
+#[leptos::component]
+pub fn AspectRatio(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] ratio: Signal<f64>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = aspect_ratio(ratio);
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

@@ -15,21 +15,51 @@ tv! {
 }
 
 pub fn popover_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    popover_header_with_class(None)
+}
+
+fn popover_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = popover_style().header().classes();
     html::div()
         .attr("data-slot", "popover-header")
-        .class(popover_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn popover_title() -> html::HtmlElement<html::H3, impl leptos::attr::Attribute, ()> {
+    popover_title_with_class(None)
+}
+
+fn popover_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::H3, impl leptos::attr::Attribute, ()> {
+    let base = popover_style().title().classes();
     html::h3()
         .attr("data-slot", "popover-title")
-        .class(popover_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn popover_description() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    popover_description_with_class(None)
+}
+
+fn popover_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = popover_style().description().classes();
     html::div()
         .attr("data-slot", "popover-description")
-        .class(popover_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use leptos_aria_overlay::PopoverPlacement;
@@ -172,4 +202,69 @@ impl PopoverBuilder {
             .class(popover_style().group().classes())
             .child((trigger, panel))
     }
+}
+
+#[leptos::component]
+pub fn PopoverHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    popover_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn PopoverTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    popover_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn PopoverDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    popover_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Popover(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+    #[prop(optional, into)] content_class: Option<String>,
+    #[prop(optional, into)] anchor: Option<String>,
+    #[prop(optional)] custom_trigger: Option<AnyView>,
+    #[prop(optional)] position: Option<super::preview_portal::PopupPlacement>,
+    #[prop(optional, into)] portal_target: Option<String>,
+    #[prop(optional)] placement: Option<PopoverPlacement>,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] trigger: Option<AnyView>,
+) -> impl IntoView {
+    let mut builder = popover(label);
+    if let Some(content_class) = content_class {
+        builder = builder.content_class(content_class);
+    }
+    if let Some(anchor) = anchor {
+        builder = builder.anchor(anchor);
+    }
+    if let Some(custom_trigger) = custom_trigger {
+        builder = builder.custom_trigger(custom_trigger);
+    }
+    if let Some(position) = position {
+        builder = builder.position(position);
+    }
+    if let Some(portal_target) = portal_target {
+        builder = builder.portal_target(portal_target);
+    }
+    if let Some(placement) = placement {
+        builder = builder.placement(placement);
+    }
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(trigger) = trigger {
+        builder = builder.trigger(trigger);
+    }
+    builder.child(children.map(|children| children()))
 }

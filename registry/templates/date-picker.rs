@@ -397,3 +397,71 @@ impl DatePickerBuilder {
             )
     }
 }
+
+#[leptos::component]
+pub fn DatePicker(
+    #[prop(into)] label: String,
+    #[prop(optional)] calendar: Option<super::calendar::CalendarBuilder>,
+    #[prop(optional)] on_value_change: Option<Callback<Option<DateValue>>>,
+    #[prop(optional, into)] value: Option<Signal<Option<DateValue>>>,
+    #[prop(optional, into)] month: Option<Signal<DateValue>>,
+    #[prop(optional)] on_month_change: Option<Callback<DateValue>>,
+    #[prop(optional)] range: Option<bool>,
+    #[prop(optional)] on_range_change: Option<Callback<DateRange>>,
+    #[prop(optional)] number_of_months: Option<usize>,
+    #[prop(optional)] editable: Option<bool>,
+    #[prop(optional, into)] locale: Option<String>,
+    #[prop(optional)] date_of_birth: Option<(i32, i32)>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] default_value: Option<DateValue>,
+    #[prop(optional, into)] name: Option<String>,
+    #[prop(optional)] on_change: Option<Callback<DateValue>>,
+) -> impl IntoView {
+    let mut builder = date_picker(label);
+    if let Some(calendar) = calendar {
+        builder = builder.calendar(calendar);
+    }
+    if let Some(on_value_change) = on_value_change {
+        builder = builder.on_value_change(move |a| on_value_change.run(a));
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(month) = month {
+        builder = builder.month(month);
+    }
+    if let Some(on_month_change) = on_month_change {
+        builder = builder.on_month_change(move |a| on_month_change.run(a));
+    }
+    if let Some(range) = range {
+        builder = builder.range(range);
+    }
+    if let Some(on_range_change) = on_range_change {
+        builder = builder.on_range_change(move |a| on_range_change.run(a));
+    }
+    if let Some(number_of_months) = number_of_months {
+        builder = builder.number_of_months(number_of_months);
+    }
+    if let Some(editable) = editable {
+        builder = builder.editable(editable);
+    }
+    if let Some(locale) = locale {
+        builder = builder.locale(locale);
+    }
+    if let Some(date_of_birth) = date_of_birth {
+        builder = builder.date_of_birth(date_of_birth.0, date_of_birth.1);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(name) = name {
+        builder = builder.name(name);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    builder.render()
+}

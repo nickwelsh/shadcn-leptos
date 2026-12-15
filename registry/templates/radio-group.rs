@@ -369,3 +369,72 @@ struct RadioContext {
     read_only: Signal<bool>,
     required: Signal<bool>,
 }
+
+#[leptos::component]
+pub fn RadioGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] horizontal: Option<bool>,
+    #[prop(optional, into)] required: Option<Signal<bool>>,
+    #[prop(optional, into)] read_only: Option<Signal<bool>>,
+    #[prop(optional)] focus_loop: Option<bool>,
+    #[prop(optional, into)] name: Option<String>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] default_value: Option<String>,
+    #[prop(optional, into)] value: Option<Signal<Option<String>>>,
+    #[prop(optional)] on_change: Option<Callback<Option<String>>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = radio_group();
+    if let Some(horizontal) = horizontal {
+        builder = builder.horizontal(horizontal);
+    }
+    if let Some(required) = required {
+        builder = builder.required(required);
+    }
+    if let Some(read_only) = read_only {
+        builder = builder.read_only(read_only);
+    }
+    if let Some(focus_loop) = focus_loop {
+        builder = builder.focus_loop(focus_loop);
+    }
+    if let Some(name) = name {
+        builder = builder.name(name);
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn RadioGroupItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] value: String,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = radio_group_item(value);
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

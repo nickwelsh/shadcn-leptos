@@ -204,9 +204,9 @@ fn scoped<V: IntoView + 'static>(render: impl FnOnce() -> V + Send + 'static) ->
     })
 }
 
-pub struct TabsList;
+pub struct TabsList {}
 pub fn tabs_list() -> TabsList {
-    TabsList
+    TabsList {}
 }
 impl TabsList {
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
@@ -395,4 +395,68 @@ impl TabsContent {
             move || (context.keep_mounted || selected.get()).then(&render)
         })
     }
+}
+
+#[leptos::component]
+pub fn Tabs(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] id: String,
+    #[prop(into)] label: String,
+    #[prop(optional, into)] default_value: Option<String>,
+    #[prop(optional, into)] value: Option<Signal<Option<String>>>,
+    #[prop(optional)] on_change: Option<Callback<Option<String>>>,
+    #[prop(optional)] manual_activation: Option<bool>,
+    #[prop(optional)] keep_mounted: Option<bool>,
+    #[prop(optional)] variant: Option<TabsVariant>,
+    #[prop(optional)] orientation: Option<TabsOrientation>,
+) -> impl IntoView {
+    let mut builder = tabs(id, label);
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(manual_activation) = manual_activation {
+        builder = builder.manual_activation(manual_activation);
+    }
+    if let Some(keep_mounted) = keep_mounted {
+        builder = builder.keep_mounted(keep_mounted);
+    }
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(orientation) = orientation {
+        builder = builder.orientation(orientation);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TabsList(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    tabs_list().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TabsTrigger(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+) -> impl IntoView {
+    let mut builder = tabs_trigger(key);
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TabsContent(
+    #[prop(optional)] children: Option<ChildrenFn>,
+    #[prop(into)] key: String,
+) -> impl IntoView {
+    tabs_content(key).children(move || children.as_ref().map(|children| children()))
 }

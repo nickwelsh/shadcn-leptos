@@ -851,3 +851,83 @@ pub fn range_calendar(
     cal.range = Some(range.into());
     cal.render()
 }
+
+#[leptos::component]
+pub fn Calendar(
+    #[prop(optional)] allows_non_contiguous_ranges: Option<bool>,
+    #[prop(optional, into)] value: Option<Signal<Option<DateValue>>>,
+    #[prop(optional, into)] focused_value: Option<Signal<DateValue>>,
+    #[prop(optional)] on_focus_change: Option<Callback<DateValue>>,
+    #[prop(optional, into)] values: Option<Signal<Vec<DateValue>>>,
+    #[prop(optional)] on_values_change: Option<Callback<Vec<DateValue>>>,
+    #[prop(optional)] range: Option<bool>,
+    #[prop(optional)] on_range_change: Option<Callback<DateRange>>,
+    #[prop(optional)] number_of_months: Option<usize>,
+    #[prop(optional)] year_dropdown: Option<(i32, i32)>,
+    #[prop(optional)] show_outside_days: Option<bool>,
+    #[prop(optional)] day_content: Option<Callback<DateValue, AnyView>>,
+    #[prop(optional)] show_week_number: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] is_date_unavailable: Option<Callback<DateValue, bool>>,
+    #[prop(optional)] default_value: Option<DateValue>,
+    #[prop(optional)] on_select: Option<Callback<DateValue>>,
+) -> impl IntoView {
+    let mut builder = calendar();
+    if let Some(allows_non_contiguous_ranges) = allows_non_contiguous_ranges {
+        builder = builder.allows_non_contiguous_ranges(allows_non_contiguous_ranges);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(focused_value) = focused_value {
+        builder = builder.focused_value(focused_value);
+    }
+    if let Some(on_focus_change) = on_focus_change {
+        builder = builder.on_focus_change(move |a| on_focus_change.run(a));
+    }
+    if let Some(values) = values {
+        builder = builder.values(values);
+    }
+    if let Some(on_values_change) = on_values_change {
+        builder = builder.on_values_change(move |a| on_values_change.run(a));
+    }
+    if let Some(range) = range {
+        builder = builder.range(range);
+    }
+    if let Some(on_range_change) = on_range_change {
+        builder = builder.on_range_change(move |a| on_range_change.run(a));
+    }
+    if let Some(number_of_months) = number_of_months {
+        builder = builder.number_of_months(number_of_months);
+    }
+    if let Some(year_dropdown) = year_dropdown {
+        builder = builder.year_dropdown(year_dropdown.0, year_dropdown.1);
+    }
+    if let Some(show_outside_days) = show_outside_days {
+        builder = builder.show_outside_days(show_outside_days);
+    }
+    if let Some(day_content) = day_content {
+        builder = builder.day_content(move |a| day_content.run(a));
+    }
+    if let Some(show_week_number) = show_week_number {
+        builder = builder.show_week_number(show_week_number);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(is_date_unavailable) = is_date_unavailable {
+        builder = builder.is_date_unavailable(move |a| is_date_unavailable.run(a));
+    }
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(on_select) = on_select {
+        builder = builder.on_select(move |a| on_select.run(a));
+    }
+    builder.render()
+}
+
+#[leptos::component]
+pub fn RangeCalendar(initial: DateValue, on_select: Callback<DateRange>) -> impl IntoView {
+    range_calendar(initial, move |a| on_select.run(a))
+}

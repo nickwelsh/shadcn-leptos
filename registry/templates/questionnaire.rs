@@ -546,3 +546,36 @@ impl QuestionnaireBuilder {
         (count > 0).then_some(form)
     }
 }
+
+#[leptos::component]
+pub fn Questionnaire(
+    questions: Vec<Question>,
+    #[prop(optional, into)] current_item: Option<Signal<usize>>,
+    #[prop(optional)] on_item_change: Option<Callback<usize>>,
+    #[prop(optional)] on_answer_change: Option<Callback<(usize, Vec<String>)>>,
+    #[prop(optional)] shortcuts: Option<QuestionnaireShortcuts>,
+    #[prop(optional)] actions: Option<Callback<QuestionnaireActions, AnyView>>,
+    #[prop(optional)] error: Option<Callback<usize, AnyView>>,
+    on_submit: Callback<Vec<Vec<String>>>,
+) -> impl IntoView {
+    let mut builder = questionnaire(questions);
+    if let Some(current_item) = current_item {
+        builder = builder.current_item(current_item);
+    }
+    if let Some(on_item_change) = on_item_change {
+        builder = builder.on_item_change(move |a| on_item_change.run(a));
+    }
+    if let Some(on_answer_change) = on_answer_change {
+        builder = builder.on_answer_change(move |a, b| on_answer_change.run((a, b)));
+    }
+    if let Some(shortcuts) = shortcuts {
+        builder = builder.shortcuts(shortcuts);
+    }
+    if let Some(actions) = actions {
+        builder = builder.actions(move |a| actions.run(a));
+    }
+    if let Some(error) = error {
+        builder = builder.error(move |a| error.run(a));
+    }
+    builder.on_submit(move |answers| on_submit.run(answers))
+}

@@ -121,7 +121,7 @@ impl MenubarBuilder {
     }
 }
 
-use super::dropdown_menu::{self, DropdownMenuItemBuilder};
+use super::dropdown_menu::{self, DropdownMenuItemBuilder, DropdownMenuItemVariant};
 
 pub fn menubar_item(key: impl Into<String>) -> DropdownMenuItemBuilder {
     dropdown_menu::dropdown_menu_item(key).menubar_part(
@@ -152,22 +152,52 @@ pub fn menubar_radio_item(
 }
 pub fn menubar_separator()
 -> leptos::html::HtmlElement<leptos::html::Hr, impl leptos::attr::Attribute, ()> {
+    menubar_separator_with_class(None)
+}
+
+fn menubar_separator_with_class(
+    class: Option<Signal<String>>,
+) -> leptos::html::HtmlElement<leptos::html::Hr, impl leptos::attr::Attribute, ()> {
+    let base = menubar_style().separator().classes();
     leptos::html::hr()
         .attr("data-slot", "menubar-separator")
         .style("border:0")
-        .class(menubar_style().separator().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn menubar_label()
 -> leptos::html::HtmlElement<leptos::html::Div, impl leptos::attr::Attribute, ()> {
+    menubar_label_with_class(None)
+}
+
+fn menubar_label_with_class(
+    class: Option<Signal<String>>,
+) -> leptos::html::HtmlElement<leptos::html::Div, impl leptos::attr::Attribute, ()> {
+    let base = menubar_style().label().classes();
     leptos::html::div()
         .attr("data-slot", "menubar-label")
-        .class(menubar_style().label().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn menubar_shortcut()
 -> leptos::html::HtmlElement<leptos::html::Span, impl leptos::attr::Attribute, ()> {
+    menubar_shortcut_with_class(None)
+}
+
+fn menubar_shortcut_with_class(
+    class: Option<Signal<String>>,
+) -> leptos::html::HtmlElement<leptos::html::Span, impl leptos::attr::Attribute, ()> {
+    let base = menubar_style().shortcut().classes();
     leptos::html::span()
         .attr("data-slot", "menubar-shortcut")
-        .class(menubar_style().shortcut().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn menubar_menu(label: impl Into<String>) -> super::dropdown_menu::DropdownMenuBuilder {
@@ -189,4 +219,168 @@ pub fn menubar_radio_group(
     label: impl Into<String>,
 ) -> leptos::html::HtmlElement<leptos::html::Div, impl leptos::attr::Attribute, ()> {
     menubar_group().attr("aria-label", label.into())
+}
+
+#[leptos::component]
+pub fn Menubar(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = menubar();
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    #[prop(optional)] variant: Option<DropdownMenuItemVariant>,
+    #[prop(optional)] inset: Option<bool>,
+    #[prop(optional)] on_action: Option<Callback<()>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = menubar_item(key);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(inset) = inset {
+        builder = builder.inset(inset);
+    }
+    if let Some(on_action) = on_action {
+        builder = builder.on_action(move || on_action.run(()));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarCheckboxItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    checked: RwSignal<bool>,
+    #[prop(optional)] variant: Option<DropdownMenuItemVariant>,
+    #[prop(optional)] inset: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = menubar_checkbox_item(key, checked);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(inset) = inset {
+        builder = builder.inset(inset);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarRadioItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    selected: RwSignal<String>,
+    #[prop(optional)] variant: Option<DropdownMenuItemVariant>,
+    #[prop(optional)] inset: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = menubar_radio_item(key, selected);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(inset) = inset {
+        builder = builder.inset(inset);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarSeparator(#[prop(optional, into)] class: Option<Signal<String>>) -> impl IntoView {
+    menubar_separator_with_class(class)
+}
+
+#[leptos::component]
+pub fn MenubarLabel(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    menubar_label_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarShortcut(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    menubar_shortcut_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarMenu(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] on_open_change: Option<Callback<bool>>,
+    #[prop(optional)] trigger: Option<AnyView>,
+    #[prop(optional)] placement: Option<super::preview_portal::PopupPlacement>,
+    #[prop(optional, into)] portal_target: Option<String>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = menubar_menu(label);
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(on_open_change) = on_open_change {
+        builder = builder.on_open_change(move |a| on_open_change.run(a));
+    }
+    if let Some(trigger) = trigger {
+        builder = builder.trigger(trigger);
+    }
+    if let Some(placement) = placement {
+        builder = builder.placement(placement);
+    }
+    if let Some(portal_target) = portal_target {
+        builder = builder.portal_target(portal_target);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarGroup(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    menubar_group().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MenubarRadioGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    menubar_radio_group(label).child(children.map(|children| children()))
 }

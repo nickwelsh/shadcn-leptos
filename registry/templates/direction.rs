@@ -12,9 +12,20 @@ tv! {
 pub fn direction(
     direction: &'static str,
 ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    direction_with_class(direction, None)
+}
+
+fn direction_with_class(
+    direction: &'static str,
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = direction_style().base().classes();
     html::div()
         .attr("dir", direction)
-        .class(direction_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// The nearest direction/locale scope, including reactive updates.
@@ -67,4 +78,26 @@ impl DirectionProvider {
             leptos::tachys::reactive_graph::OwnedView::new_with_owner(view, owner)
         })
     }
+}
+
+#[leptos::component]
+pub fn Direction(
+    #[prop(optional)] children: Option<Children>,
+    direction: &'static str,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    direction_with_class(direction, class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DirectionProvider(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] direction: Signal<String>,
+    #[prop(optional, into)] locale: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = direction_provider(direction);
+    if let Some(locale) = locale {
+        builder = builder.locale(locale);
+    }
+    builder.children(move || children.map(|children| children()))
 }

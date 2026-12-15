@@ -189,13 +189,21 @@ impl SelectOption {
 }
 
 /// Extended collection entry without changing the original SelectOption fields.
+/// In `view!`, use `<SelectItem slot value="key" label="Label"/>` inside `Select`.
+#[slot]
 #[derive(Clone)]
 pub struct SelectItem {
+    #[prop(into)]
     pub value: String,
+    #[prop(into)]
     pub label: String,
+    #[prop(optional)]
     pub disabled: bool,
+    #[prop(optional, into)]
     pub group: Option<String>,
+    #[prop(optional)]
     pub separator: bool,
+    #[prop(optional)]
     pub content: Option<Callback<(), AnyView>>,
 }
 
@@ -239,8 +247,9 @@ pub fn Select(
     #[prop(into)]
     id: String,
     #[prop(into)] label: String,
-    options: Vec<SelectOption>,
+    #[prop(optional)] options: Vec<SelectOption>,
     #[prop(optional)] entries: Option<Vec<SelectItem>>,
+    #[prop(optional)] select_item: Vec<SelectItem>,
     #[prop(optional, into)] name: Option<String>,
     #[prop(default = "Select…".into(), into)] placeholder: String,
     #[prop(optional, into)] default_value: Option<String>,
@@ -264,7 +273,13 @@ pub fn Select(
     #[prop(optional, into)] class: Signal<String>,
 ) -> impl IntoView {
     let options: Arc<[SelectItem]> = entries
-        .unwrap_or_else(|| options.into_iter().map(SelectItem::from).collect())
+        .unwrap_or_else(|| {
+            if select_item.is_empty() {
+                options.into_iter().map(SelectItem::from).collect()
+            } else {
+                select_item
+            }
+        })
         .into();
     let local = RwSignal::new(default_value.clone());
     let selected = value.unwrap_or_else(|| local.into());

@@ -22,9 +22,19 @@ tv! {
 }
 
 pub fn message_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_group_with_class(None)
+}
+
+fn message_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_style().group().classes();
     html::div()
         .attr("data-slot", "message-group")
-        .class(message_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use message_style::Align as MessageAlign;
@@ -43,10 +53,21 @@ impl MessageBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = message_style().align(self.align).base().classes();
         html::div()
             .attr("data-slot", "message")
             .attr("data-align", self.align.as_str())
-            .class(message_style().align(self.align).base().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -54,25 +75,120 @@ impl MessageBuilder {
 }
 
 pub fn message_avatar() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_avatar_with_class(None)
+}
+
+fn message_avatar_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_style().avatar().classes();
     html::div()
         .attr("data-slot", "message-avatar")
-        .class(message_style().avatar().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn message_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_content_with_class(None)
+}
+
+fn message_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_style().content().classes();
     html::div()
         .attr("data-slot", "message-content")
-        .class(message_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn message_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_header_with_class(None)
+}
+
+fn message_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_style().header().classes();
     html::div()
         .attr("data-slot", "message-header")
-        .class(message_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn message_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    message_footer_with_class(None)
+}
+
+fn message_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = message_style().footer().classes();
     html::div()
         .attr("data-slot", "message-footer")
-        .class(message_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn MessageGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Message(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] align: Option<MessageAlign>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = message();
+    if let Some(align) = align {
+        builder = builder.align(align);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageAvatar(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_avatar_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn MessageFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    message_footer_with_class(class).child(children.map(|children| children()))
 }

@@ -38,10 +38,20 @@ tv! {
 }
 
 pub fn input_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    input_group_with_class(None)
+}
+
+fn input_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = input_group_style().base().classes();
     html::div()
         .attr("role", "group")
         .attr("data-slot", "input-group")
-        .class(input_group_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use input_group_style::Align as InputGroupAddonAlign;
@@ -60,11 +70,22 @@ impl InputGroupAddonBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = input_group_style().align(self.align).addon().classes();
         html::div()
             .attr("role", "group")
             .attr("data-slot", "input-group-addon")
             .attr("data-align", self.align.as_str())
-            .class(input_group_style().align(self.align).addon().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
             .on(leptos::ev::click, |event| {
                 let target = event_target::<web_sys::Element>(&event);
                 if target.closest("button").ok().flatten().is_some() {
@@ -111,18 +132,27 @@ impl InputGroupButtonBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+        let base = input_group_style()
+            .variant(self.variant)
+            .size(self.size)
+            .button()
+            .classes();
         html::button()
             .attr("data-slot", "button")
             .attr("data-variant", self.variant.as_str())
             .attr("type", "button")
             .attr("data-size", self.size.as_str())
-            .class(
-                input_group_style()
-                    .variant(self.variant)
-                    .size(self.size)
-                    .button()
-                    .classes(),
-            )
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -130,18 +160,108 @@ impl InputGroupButtonBuilder {
 }
 
 pub fn input_group_text() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
-    html::span().class(input_group_style().text().classes())
+    input_group_text_with_class(None)
+}
+
+fn input_group_text_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = input_group_style().text().classes();
+    html::span().class(move || match class {
+        Some(class) => tailwind_variants::cn!(&base, class.get()),
+        None => base.clone(),
+    })
 }
 
 pub fn input_group_input() -> html::HtmlElement<html::Input, impl leptos::attr::Attribute, ()> {
+    input_group_input_with_class(None)
+}
+
+fn input_group_input_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Input, impl leptos::attr::Attribute, ()> {
+    let base = input_group_style().input().classes();
     html::input()
         .attr("data-slot", "input-group-control")
-        .class(input_group_style().input().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn input_group_textarea() -> html::HtmlElement<html::Textarea, impl leptos::attr::Attribute, ()>
 {
+    input_group_textarea_with_class(None)
+}
+
+fn input_group_textarea_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Textarea, impl leptos::attr::Attribute, ()> {
+    let base = input_group_style().textarea().classes();
     html::textarea()
         .attr("data-slot", "input-group-control")
-        .class(input_group_style().textarea().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn InputGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    input_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn InputGroupAddon(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] align: Option<InputGroupAddonAlign>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = input_group_addon();
+    if let Some(align) = align {
+        builder = builder.align(align);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn InputGroupButton(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<InputGroupButtonVariant>,
+    #[prop(optional)] size: Option<InputGroupButtonSize>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = input_group_button();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn InputGroupText(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    input_group_text_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn InputGroupInput(#[prop(optional, into)] class: Option<Signal<String>>) -> impl IntoView {
+    input_group_input_with_class(class)
+}
+
+#[leptos::component]
+pub fn InputGroupTextarea(#[prop(optional, into)] class: Option<Signal<String>>) -> impl IntoView {
+    input_group_textarea_with_class(class)
 }

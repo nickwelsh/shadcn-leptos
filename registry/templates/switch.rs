@@ -142,3 +142,51 @@ impl SwitchBuilder {
             ))
     }
 }
+
+#[leptos::component]
+pub fn Switch(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] name: Option<String>,
+    #[prop(optional, into)] value: Option<String>,
+    #[prop(optional, into)] required: Option<Signal<bool>>,
+    #[prop(optional)] size: Option<SwitchSize>,
+    #[prop(optional, into)] default_checked: Option<Signal<bool>>,
+    #[prop(optional, into)] checked: Option<Signal<bool>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] read_only: Option<Signal<bool>>,
+    #[prop(optional)] on_change: Option<Callback<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = switch();
+    if let Some(name) = name {
+        builder = builder.name(name);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(required) = required {
+        builder = builder.required(required);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(default_checked) = default_checked {
+        builder = builder.default_checked(default_checked);
+    }
+    if let Some(checked) = checked {
+        builder = builder.checked(checked);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(read_only) = read_only {
+        builder = builder.read_only(read_only);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

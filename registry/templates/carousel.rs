@@ -76,20 +76,41 @@ impl CarouselController {
 }
 
 pub fn carousel_item() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    carousel_item_with_class(None)
+}
+
+fn carousel_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = carousel_style().item().classes();
     html::div()
         .attr("data-slot", "carousel-item")
         .attr("role", "group")
         .attr("aria-roledescription", "slide")
-        .class(carousel_style().item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn carousel_root(
     label: impl Into<String>,
 ) -> html::HtmlElement<html::Section, impl leptos::attr::Attribute, ()> {
+    carousel_root_with_class(label, None)
+}
+
+fn carousel_root_with_class(
+    label: impl Into<String>,
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Section, impl leptos::attr::Attribute, ()> {
+    let base = carousel_style().base().classes();
     html::section()
         .attr("aria-label", label.into())
         .attr("aria-roledescription", "carousel")
         .attr("data-slot", "carousel")
-        .class(carousel_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn carousel_previous(controller: CarouselController) -> impl IntoView {
     carousel_control(controller, false)
@@ -563,4 +584,72 @@ impl CarouselBuilder {
             ))
             .into_any()
     }
+}
+
+#[leptos::component]
+pub fn CarouselItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    carousel_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CarouselRoot(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    carousel_root_with_class(label, class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CarouselPrevious(controller: CarouselController) -> impl IntoView {
+    carousel_previous(controller)
+}
+
+#[leptos::component]
+pub fn CarouselNext(controller: CarouselController) -> impl IntoView {
+    carousel_next(controller)
+}
+
+#[leptos::component]
+pub fn Carousel(
+    #[prop(into)] label: String,
+    #[prop(optional)] controller: Option<CarouselController>,
+    #[prop(optional)] looping: Option<bool>,
+    #[prop(optional)] controls: Option<bool>,
+    #[prop(optional)] on_select: Option<Callback<usize>>,
+    #[prop(optional)] orientation: Option<CarouselOrientation>,
+    #[prop(optional)] control_variant: Option<ButtonVariant>,
+    #[prop(optional)] control_size: Option<ButtonSize>,
+    #[prop(optional, into)] track_class: Option<String>,
+    slides: Vec<AnyView>,
+) -> impl IntoView {
+    let mut builder = carousel(label);
+    if let Some(controller) = controller {
+        builder = builder.controller(controller);
+    }
+    if let Some(looping) = looping {
+        builder = builder.looping(looping);
+    }
+    if let Some(controls) = controls {
+        builder = builder.controls(controls);
+    }
+    if let Some(on_select) = on_select {
+        builder = builder.on_select(move |a| on_select.run(a));
+    }
+    if let Some(orientation) = orientation {
+        builder = builder.orientation(orientation);
+    }
+    if let Some(control_variant) = control_variant {
+        builder = builder.control_variant(control_variant);
+    }
+    if let Some(control_size) = control_size {
+        builder = builder.control_size(control_size);
+    }
+    if let Some(track_class) = track_class {
+        builder = builder.track_class(track_class);
+    }
+    builder.slides(slides)
 }

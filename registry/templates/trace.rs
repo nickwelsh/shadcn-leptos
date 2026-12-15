@@ -22,15 +22,35 @@ tv! {
 }
 
 pub fn trace() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    trace_with_class(None)
+}
+
+fn trace_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = trace_style().base().classes();
     html::div()
         .attr("data-slot", "trace")
-        .class(trace_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn trace_line() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    trace_line_with_class(None)
+}
+
+fn trace_line_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = trace_style().line().classes();
     html::span()
         .attr("data-slot", "trace-line")
-        .class(trace_style().line().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn trace_icon() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
@@ -47,15 +67,35 @@ fn trace_icon_with_class(
 }
 
 pub fn trace_title() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    trace_title_with_class(None)
+}
+
+fn trace_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = trace_style().title().classes();
     html::span()
         .attr("data-slot", "trace-title")
-        .class(trace_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn trace_description() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    trace_description_with_class(None)
+}
+
+fn trace_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = trace_style().description().classes();
     html::span()
         .attr("data-slot", "trace-description")
-        .class(trace_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub struct TraceCollapsibleBuilder(DisclosureBuilder);
@@ -96,9 +136,9 @@ impl TraceCollapsibleBuilder {
     }
 }
 
-pub struct TraceCollapsibleTrigger;
+pub struct TraceCollapsibleTrigger {}
 pub fn trace_collapsible_trigger() -> TraceCollapsibleTrigger {
-    TraceCollapsibleTrigger
+    TraceCollapsibleTrigger {}
 }
 impl TraceCollapsibleTrigger {
     pub fn child(self, child: impl IntoView) -> impl IntoView {
@@ -114,7 +154,92 @@ impl TraceCollapsibleTrigger {
 
 pub fn trace_collapsible_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()>
 {
+    trace_collapsible_content_with_class(None)
+}
+
+fn trace_collapsible_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = trace_style().collapsible_content_inner().classes();
     html::div()
         .attr("data-slot", "trace-collapsible-content-inner")
-        .class(trace_style().collapsible_content_inner().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn Trace(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    trace_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TraceLine(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    trace_line_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TraceIcon(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    trace_icon().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TraceTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    trace_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TraceDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    trace_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TraceCollapsible(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] expanded: Option<Signal<bool>>,
+    #[prop(optional)] on_expanded_change: Option<Callback<bool>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] open: Option<bool>,
+    trigger: AnyView,
+) -> impl IntoView {
+    let mut builder = trace_collapsible();
+    if let Some(expanded) = expanded {
+        builder = builder.expanded(expanded);
+    }
+    if let Some(on_expanded_change) = on_expanded_change {
+        builder = builder.on_expanded_change(move |a| on_expanded_change.run(a));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    builder.child((trigger, children.map(|children| children())))
+}
+
+#[leptos::component]
+pub fn TraceCollapsibleTrigger(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    trace_collapsible_trigger().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn TraceCollapsibleContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    trace_collapsible_content_with_class(class).child(children.map(|children| children()))
 }

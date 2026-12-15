@@ -1,4 +1,5 @@
 mod catalog;
+pub mod view_catalog;
 
 use components::ui::{
     button::{ButtonVariant, button},

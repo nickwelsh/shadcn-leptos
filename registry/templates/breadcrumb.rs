@@ -19,46 +19,106 @@ tv! {
 }
 
 pub fn breadcrumb() -> html::HtmlElement<html::Nav, impl leptos::attr::Attribute, ()> {
+    breadcrumb_with_class(None)
+}
+
+fn breadcrumb_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Nav, impl leptos::attr::Attribute, ()> {
+    let base = breadcrumb_style().base().classes();
     html::nav()
         .attr("aria-label", "breadcrumb")
         .attr("data-slot", "breadcrumb")
-        .class(breadcrumb_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn breadcrumb_list() -> html::HtmlElement<html::Ol, impl leptos::attr::Attribute, ()> {
+    breadcrumb_list_with_class(None)
+}
+
+fn breadcrumb_list_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Ol, impl leptos::attr::Attribute, ()> {
+    let base = breadcrumb_style().list().classes();
     html::ol()
         .attr("data-slot", "breadcrumb-list")
         .attr("aria-label", "Breadcrumbs")
-        .class(breadcrumb_style().list().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn breadcrumb_item() -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    breadcrumb_item_with_class(None)
+}
+
+fn breadcrumb_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    let base = breadcrumb_style().item().classes();
     html::li()
         .attr("data-slot", "breadcrumb-item")
-        .class(breadcrumb_style().item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn breadcrumb_link() -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+    breadcrumb_link_with_class(None)
+}
+
+fn breadcrumb_link_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+    let base = breadcrumb_style().link().classes();
     html::a()
         .attr("data-slot", "breadcrumb-link")
-        .class(breadcrumb_style().link().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn breadcrumb_page() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    breadcrumb_page_with_class(None)
+}
+
+fn breadcrumb_page_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = breadcrumb_style().page().classes();
     html::span()
         .attr("data-slot", "breadcrumb-page")
         .attr("role", "link")
         .attr("aria-disabled", "true")
         .attr("aria-current", "page")
-        .class(breadcrumb_style().page().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn breadcrumb_ellipsis() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    breadcrumb_ellipsis_with_class(None)
+}
+
+fn breadcrumb_ellipsis_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = breadcrumb_style().ellipsis().classes();
     html::span()
         .attr("data-slot", "breadcrumb-ellipsis")
         .attr("role", "presentation")
         .attr("aria-hidden", "true")
-        .class(breadcrumb_style().ellipsis().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn breadcrumb_separator() -> impl IntoView {
@@ -122,4 +182,67 @@ pub fn breadcrumb_collection(entries: impl IntoIterator<Item = BreadcrumbEntry>)
                 .collect_view(),
         ),
     )
+}
+
+#[leptos::component]
+pub fn Breadcrumb(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    breadcrumb_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn BreadcrumbList(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    breadcrumb_list_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn BreadcrumbItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    breadcrumb_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn BreadcrumbLink(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    breadcrumb_link_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn BreadcrumbPage(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    breadcrumb_page_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn BreadcrumbEllipsis(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    breadcrumb_ellipsis_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn BreadcrumbSeparator() -> impl IntoView {
+    breadcrumb_separator()
+}
+
+#[leptos::component]
+pub fn BreadcrumbMore() -> impl IntoView {
+    breadcrumb_more()
+}
+
+#[leptos::component]
+pub fn BreadcrumbCollection(entries: Vec<BreadcrumbEntry>) -> impl IntoView {
+    breadcrumb_collection(entries)
 }

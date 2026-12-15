@@ -360,3 +360,82 @@ impl SliderBuilder {
             .child((track, thumbs))
     }
 }
+
+#[leptos::component]
+pub fn Slider(
+    #[prop(optional, into)] name: Option<String>,
+    #[prop(optional)] names: Option<Vec<String>>,
+    #[prop(optional)] on_value_commit: Option<Callback<Vec<f64>>>,
+    #[prop(optional)] min_steps_between_thumbs: Option<usize>,
+    #[prop(optional)] inverted: Option<bool>,
+    #[prop(optional)] min: Option<f64>,
+    #[prop(optional)] max: Option<f64>,
+    #[prop(optional)] step: Option<f64>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional)] default_value: Option<f64>,
+    #[prop(optional)] vertical: Option<bool>,
+    #[prop(optional, into)] default_values: Option<Vec<f64>>,
+    #[prop(optional, into)] values: Option<Signal<Vec<f64>>>,
+    #[prop(optional)] on_values_change: Option<Callback<Vec<f64>>>,
+    #[prop(optional, into)] value: Option<Signal<f64>>,
+    #[prop(optional)] on_change: Option<Callback<f64>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = slider();
+    if let Some(name) = name {
+        builder = builder.name(name);
+    }
+    if let Some(names) = names {
+        builder = builder.names(names);
+    }
+    if let Some(on_value_commit) = on_value_commit {
+        builder = builder.on_value_commit(move |a| on_value_commit.run(a));
+    }
+    if let Some(min_steps_between_thumbs) = min_steps_between_thumbs {
+        builder = builder.min_steps_between_thumbs(min_steps_between_thumbs);
+    }
+    if let Some(inverted) = inverted {
+        builder = builder.inverted(inverted);
+    }
+    if let Some(min) = min {
+        builder = builder.min(min);
+    }
+    if let Some(max) = max {
+        builder = builder.max(max);
+    }
+    if let Some(step) = step {
+        builder = builder.step(step);
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(vertical) = vertical {
+        builder = builder.vertical(vertical);
+    }
+    if let Some(default_values) = default_values {
+        builder = builder.default_values(default_values);
+    }
+    if let Some(values) = values {
+        builder = builder.values(values);
+    }
+    if let Some(on_values_change) = on_values_change {
+        builder = builder.on_values_change(move |a| on_values_change.run(a));
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.render()
+}

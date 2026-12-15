@@ -358,3 +358,80 @@ impl AccordionContentBuilder {
         })
     }
 }
+
+#[leptos::component]
+pub fn Accordion(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] open: Option<Signal<Vec<String>>>,
+    #[prop(optional)] on_change: Option<Callback<Vec<String>>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] collapsible: Option<bool>,
+    #[prop(optional, into)] mode: Option<Signal<AccordionMode>>,
+    #[prop(optional, into)] default_open: Option<Vec<String>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = accordion();
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(collapsible) = collapsible {
+        builder = builder.collapsible(collapsible);
+    }
+    if let Some(mode) = mode {
+        builder = builder.mode(mode);
+    }
+    if let Some(default_open) = default_open {
+        builder = builder.default_open(default_open);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AccordionItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = accordion_item(key);
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AccordionTrigger(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = accordion_trigger();
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn AccordionContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = accordion_content();
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

@@ -61,9 +61,19 @@ impl ChartSeries {
     }
 }
 pub fn chart_container() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    chart_container_with_class(None)
+}
+
+fn chart_container_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = chart_style().base().classes();
     html::div()
         .attr("data-slot", "chart")
-        .class(chart_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 /// Scoped CSS-variable composition, usable independently of the chart recipe.
 pub fn chart_series_style(series: &[ChartSeries]) -> String {
@@ -510,4 +520,37 @@ fn plot(
             ""
         })
         .child(marks)
+}
+
+#[leptos::component]
+pub fn ChartContainer(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    chart_container_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Chart(
+    #[prop(into)] label: String,
+    #[prop(optional, into)] class: Option<String>,
+    #[prop(optional)] legend_content: Option<Callback<Vec<ChartSeries>, AnyView>>,
+    #[prop(optional)] legend: Option<bool>,
+    #[prop(optional)] kind: Option<ChartKind>,
+    points: Vec<ChartPoint>,
+) -> impl IntoView {
+    let mut builder = chart(label);
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(legend_content) = legend_content {
+        builder = builder.legend_content(move |a| legend_content.run(a));
+    }
+    if let Some(legend) = legend {
+        builder = builder.legend(legend);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.data(points)
 }

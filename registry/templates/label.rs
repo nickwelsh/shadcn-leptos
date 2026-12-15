@@ -10,9 +10,19 @@ tv! {
 }
 
 pub fn label() -> html::HtmlElement<html::Label, impl leptos::attr::Attribute, ()> {
+    label_with_class(None)
+}
+
+fn label_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Label, impl leptos::attr::Attribute, ()> {
+    let base = label_style().base().classes();
     html::label()
         .attr("data-slot", "label")
-        .class(label_style().base().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// A label associated with the nearest `label_scope` control ID. Use `label()`
@@ -46,4 +56,25 @@ impl LabelScope {
             leptos::tachys::reactive_graph::OwnedView::new_with_owner(view, owner)
         })
     }
+}
+
+#[leptos::component]
+pub fn Label(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    label_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ContextualLabel(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    contextual_label().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn LabelProvider(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] control_id: String,
+) -> impl IntoView {
+    label_scope(control_id).children(move || children.map(|children| children()))
 }

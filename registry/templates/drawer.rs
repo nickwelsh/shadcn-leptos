@@ -35,27 +35,67 @@ tv! {
 }
 
 pub fn drawer_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    drawer_header_with_class(None)
+}
+
+fn drawer_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = drawer_style().header().classes();
     html::div()
         .attr("data-slot", "drawer-header")
-        .class(drawer_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn drawer_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    drawer_footer_with_class(None)
+}
+
+fn drawer_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = drawer_style().footer().classes();
     html::div()
         .attr("data-slot", "drawer-footer")
-        .class(drawer_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn drawer_title() -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    drawer_title_with_class(None)
+}
+
+fn drawer_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    let base = drawer_style().title().classes();
     html::h2()
         .attr("data-slot", "drawer-title")
-        .class(drawer_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn drawer_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    drawer_description_with_class(None)
+}
+
+fn drawer_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    let base = drawer_style().description().classes();
     html::p()
         .attr("data-slot", "drawer-description")
-        .class(drawer_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn drawer_trigger(open: RwSignal<bool>) -> DrawerButton {
@@ -978,12 +1018,176 @@ impl DrawerBuilder {
 }
 
 pub fn drawer_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    drawer_content_with_class(None)
+}
+
+fn drawer_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = drawer_style().content().classes();
     html::div()
         .attr("data-slot", "drawer-content")
-        .class(drawer_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn drawer_overlay() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    drawer_overlay_with_class(None)
+}
+
+fn drawer_overlay_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = drawer_style().overlay().classes();
     html::div()
         .attr("data-slot", "drawer-custom-overlay")
-        .class(drawer_style().overlay().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn DrawerHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    drawer_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    drawer_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    drawer_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    drawer_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerTrigger(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(optional)] variant: Option<ButtonVariant>,
+    #[prop(optional)] size: Option<ButtonSize>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] kind: Option<ButtonType>,
+) -> impl IntoView {
+    let mut builder = drawer_trigger(open);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerClose(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(optional)] variant: Option<ButtonVariant>,
+    #[prop(optional)] size: Option<ButtonSize>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] kind: Option<ButtonType>,
+) -> impl IntoView {
+    let mut builder = drawer_close(open);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(kind) = kind {
+        builder = builder.kind(kind);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Drawer(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(into)] label: String,
+    #[prop(optional)] modal: Option<bool>,
+    #[prop(optional)] snap_points: Option<Vec<f64>>,
+    #[prop(optional)] active_snap: Option<RwSignal<f64>>,
+    #[prop(optional)] overlay: Option<AnyView>,
+    #[prop(optional)] wrap_content: Option<bool>,
+    #[prop(optional)] swipe_direction: Option<DrawerDirection>,
+    #[prop(optional)] show_swipe_handle: Option<bool>,
+) -> impl IntoView {
+    let mut builder = drawer(open, label);
+    if let Some(modal) = modal {
+        builder = builder.modal(modal);
+    }
+    if let Some(snap_points) = snap_points {
+        builder = builder.snap_points(snap_points);
+    }
+    if let Some(active_snap) = active_snap {
+        builder = builder.active_snap(active_snap);
+    }
+    if let Some(overlay) = overlay {
+        builder = builder.overlay(overlay);
+    }
+    if let Some(wrap_content) = wrap_content {
+        builder = builder.wrap_content(wrap_content);
+    }
+    if let Some(swipe_direction) = swipe_direction {
+        builder = builder.swipe_direction(swipe_direction);
+    }
+    if let Some(show_swipe_handle) = show_swipe_handle {
+        builder = builder.show_swipe_handle(show_swipe_handle);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    drawer_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DrawerOverlay(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    drawer_overlay_with_class(class).child(children.map(|children| children()))
 }

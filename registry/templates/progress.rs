@@ -173,7 +173,64 @@ impl ProgressParts {
 }
 
 pub fn progress_track() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    progress_track_with_class(None)
+}
+
+fn progress_track_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = progress_style().track().classes();
     html::span()
         .attr("data-slot", "progress-track")
-        .class(progress_style().track().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
+}
+
+#[leptos::component]
+pub fn Progress(
+    #[prop(optional, into)] value: Option<Signal<f64>>,
+    #[prop(optional)] min_value: Option<f64>,
+    #[prop(optional)] max_value: Option<f64>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] value_label: Option<String>,
+    #[prop(optional)] show_value: Option<bool>,
+    #[prop(optional, into)] indeterminate: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = progress();
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(min_value) = min_value {
+        builder = builder.min_value(min_value);
+    }
+    if let Some(max_value) = max_value {
+        builder = builder.max_value(max_value);
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(value_label) = value_label {
+        builder = builder.value_label(value_label);
+    }
+    if let Some(show_value) = show_value {
+        builder = builder.show_value(show_value);
+    }
+    if let Some(indeterminate) = indeterminate {
+        builder = builder.indeterminate(indeterminate);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.render()
+}
+
+#[leptos::component]
+pub fn ProgressTrack(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    progress_track_with_class(class).child(children.map(|children| children()))
 }

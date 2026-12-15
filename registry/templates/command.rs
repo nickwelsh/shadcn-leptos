@@ -477,3 +477,33 @@ fn command_contains(text: &str, query: &str, locale: Option<&str>) -> bool {
         text.to_lowercase().contains(&query.to_lowercase())
     }
 }
+
+#[leptos::component]
+pub fn Command(
+    #[prop(into)] id: String,
+    #[prop(into)] label: String,
+    action: Callback<String>,
+    #[prop(optional, into)] locale: Option<String>,
+    #[prop(optional)] filter: Option<Callback<(CommandItem, String), bool>>,
+    entries: Vec<CommandItem>,
+) -> impl IntoView {
+    let mut builder = command(id, label, move |a| action.run(a));
+    if let Some(locale) = locale {
+        builder = builder.locale(locale);
+    }
+    if let Some(filter) = filter {
+        builder = builder.filter(move |a, b| filter.run((a, b)));
+    }
+    builder.entries(entries)
+}
+
+#[leptos::component]
+pub fn CommandPalette(
+    open: RwSignal<bool>,
+    #[prop(into)] id: String,
+    #[prop(into)] heading: String,
+    #[prop(into)] description: String,
+    child: AnyView,
+) -> impl IntoView {
+    command_palette(open, id, heading, description, child)
+}

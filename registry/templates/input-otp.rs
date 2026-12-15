@@ -22,15 +22,35 @@ pub struct InputOtpState {
     pub selection: Signal<Option<(usize, usize)>>,
 }
 pub fn input_otp_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    input_otp_group_with_class(None)
+}
+
+fn input_otp_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = input_otp_style().group().classes();
     html::div()
         .attr("data-slot", "input-otp-group")
-        .class(input_otp_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn input_otp_separator() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    input_otp_separator_with_class(None)
+}
+
+fn input_otp_separator_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = input_otp_style().separator().classes();
     html::div()
         .attr("role", "separator")
         .attr("data-slot", "input-otp-separator")
-        .class(input_otp_style().separator().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 pub fn input_otp_slot(state: InputOtpState, index: usize) -> impl IntoView {
     render_otp_slot(state, index, None)
@@ -327,4 +347,80 @@ impl InputOtpBuilder {
                     .child(field),
             ))
     }
+}
+
+#[leptos::component]
+pub fn InputOTPGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    input_otp_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn InputOTPSeparator(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    input_otp_separator_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn InputOTPSlot(#[prop(optional)] state: Option<InputOtpState>, index: usize) -> impl IntoView {
+    input_otp_slot(state.unwrap_or_else(expect_context::<InputOtpState>), index)
+}
+
+#[leptos::component]
+pub fn InputOTP(
+    #[prop(optional)] children: Option<ChildrenFn>,
+    #[prop(into)] label: String,
+    #[prop(optional)] groups: Option<Vec<usize>>,
+    #[prop(optional, into)] pattern: Option<String>,
+    #[prop(optional)] paste_transformer: Option<Callback<String, String>>,
+    #[prop(optional)] on_complete: Option<Callback<String>>,
+    #[prop(optional)] length: Option<usize>,
+    #[prop(optional)] split_after: Option<usize>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] value: Option<Signal<String>>,
+    #[prop(optional)] on_change: Option<Box<dyn Fn(&str)>>,
+) -> impl IntoView {
+    let mut builder = input_otp(label);
+    if let Some(groups) = groups {
+        builder = builder.groups(groups);
+    }
+    if let Some(pattern) = pattern {
+        builder = builder.pattern(pattern);
+    }
+    if let Some(paste_transformer) = paste_transformer {
+        builder = builder.paste_transformer(move |a| paste_transformer.run(a));
+    }
+    if let Some(on_complete) = on_complete {
+        builder = builder.on_complete(move |a| on_complete.run(a));
+    }
+    if let Some(length) = length {
+        builder = builder.length(length);
+    }
+    if let Some(split_after) = split_after {
+        builder = builder.split_after(split_after);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(on_change);
+    }
+    if let Some(children) = children {
+        builder = builder.content(move |state| {
+            let owner = Owner::new();
+            let view = owner.with(|| {
+                provide_context(state);
+                children()
+            });
+            leptos::tachys::reactive_graph::OwnedView::new_with_owner(view, owner)
+        });
+    }
+    builder.render()
 }

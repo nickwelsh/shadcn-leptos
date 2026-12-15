@@ -46,12 +46,38 @@ impl BadgeBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+        let base = badge_style().variant(self.variant).base().classes();
         html::span()
             .attr("data-slot", "badge")
             .attr("data-variant", self.variant.as_str())
-            .class(badge_style().variant(self.variant).base().classes())
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
     }
+}
+
+#[leptos::component]
+pub fn Badge(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<BadgeVariant>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = badge();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
 }

@@ -68,94 +68,224 @@ tv! {
 }
 
 pub fn sidebar_provider() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_provider_with_class(None)
+}
+
+fn sidebar_provider_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().provider().classes();
     html::div()
         .attr("data-slot", "sidebar-wrapper")
         .style("--sidebar-width:16rem;--sidebar-width-icon:3rem")
-        .class(sidebar_style().provider().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_inset() -> html::HtmlElement<html::Main, impl leptos::attr::Attribute, ()> {
+    sidebar_inset_with_class(None)
+}
+
+fn sidebar_inset_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Main, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().inset().classes();
     html::main()
         .attr("data-slot", "sidebar-inset")
-        .class(sidebar_style().inset().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_input() -> html::HtmlElement<html::Input, impl leptos::attr::Attribute, ()> {
+    sidebar_input_with_class(None)
+}
+
+fn sidebar_input_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Input, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().input().classes();
     html::input()
         .attr("data-slot", "sidebar-input")
         .attr("data-sidebar", "input")
-        .class(sidebar_style().input().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_header_with_class(None)
+}
+
+fn sidebar_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().header().classes();
     html::div()
         .attr("data-slot", "sidebar-header")
         .attr("data-sidebar", "header")
-        .class(sidebar_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_footer_with_class(None)
+}
+
+fn sidebar_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().footer().classes();
     html::div()
         .attr("data-slot", "sidebar-footer")
         .attr("data-sidebar", "footer")
-        .class(sidebar_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_separator() -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
+    sidebar_separator_with_class(None)
+}
+
+fn sidebar_separator_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().separator().classes();
     html::hr()
         .attr("data-slot", "sidebar-separator")
         .attr("data-sidebar", "separator")
-        .class(sidebar_style().separator().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_content_with_class(None)
+}
+
+fn sidebar_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().content().classes();
     html::div()
         .attr("data-slot", "sidebar-content")
         .attr("data-sidebar", "content")
-        .class(sidebar_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_group_with_class(None)
+}
+
+fn sidebar_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().group().classes();
     html::div()
         .attr("data-slot", "sidebar-group")
         .attr("data-sidebar", "group")
-        .class(sidebar_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_group_label() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_group_label_with_class(None)
+}
+
+fn sidebar_group_label_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().group_label().classes();
     html::div()
         .attr("data-slot", "sidebar-group-label")
         .attr("data-sidebar", "group-label")
-        .class(sidebar_style().group_label().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_group_action() -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    sidebar_group_action_with_class(None)
+}
+
+fn sidebar_group_action_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().group_action().classes();
     html::button()
         .attr("data-slot", "sidebar-group-action")
         .attr("data-sidebar", "group-action")
         .attr("type", "button")
-        .class(sidebar_style().group_action().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_group_content() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_group_content_with_class(None)
+}
+
+fn sidebar_group_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().group_content().classes();
     html::div()
         .attr("data-slot", "sidebar-group-content")
         .attr("data-sidebar", "group-content")
-        .class(sidebar_style().group_content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_menu() -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_with_class(None)
+}
+
+fn sidebar_menu_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu().classes();
     html::ul()
         .attr("data-slot", "sidebar-menu")
         .attr("data-sidebar", "menu")
-        .class(sidebar_style().menu().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_menu_item() -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_item_with_class(None)
+}
+
+fn sidebar_menu_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_item().classes();
     html::li()
         .attr("data-slot", "sidebar-menu-item")
         .attr("data-sidebar", "menu-item")
-        .class(sidebar_style().menu_item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use sidebar_style::Size as SidebarMenuButtonSize;
@@ -245,18 +375,38 @@ impl SidebarMenuButtonBuilder {
 }
 
 pub fn sidebar_menu_action() -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_action_with_class(None)
+}
+
+fn sidebar_menu_action_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Button, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_action().classes();
     html::button()
         .attr("data-slot", "sidebar-menu-action")
         .attr("data-sidebar", "menu-action")
         .attr("type", "button")
-        .class(sidebar_style().menu_action().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_menu_badge() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_badge_with_class(None)
+}
+
+fn sidebar_menu_badge_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_badge().classes();
     html::div()
         .attr("data-slot", "sidebar-menu-badge")
         .attr("data-sidebar", "menu-badge")
-        .class(sidebar_style().menu_badge().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// Keeps actions available to keyboard and touch users while hiding them at rest on desktop.
@@ -282,31 +432,71 @@ pub fn sidebar_menu_skeleton_content(show_icon: bool, width: impl Into<String>) 
 }
 
 pub fn sidebar_menu_skeleton() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_skeleton_with_class(None)
+}
+
+fn sidebar_menu_skeleton_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_skeleton().classes();
     html::div()
         .attr("data-slot", "sidebar-menu-skeleton")
         .attr("data-sidebar", "menu-skeleton")
-        .class(sidebar_style().menu_skeleton().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_menu_sub() -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_sub_with_class(None)
+}
+
+fn sidebar_menu_sub_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_sub().classes();
     html::ul()
         .attr("data-slot", "sidebar-menu-sub")
         .attr("data-sidebar", "menu-sub")
-        .class(sidebar_style().menu_sub().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_menu_sub_item() -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_sub_item_with_class(None)
+}
+
+fn sidebar_menu_sub_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_sub_item().classes();
     html::li()
         .attr("data-slot", "sidebar-menu-sub-item")
         .attr("data-sidebar", "menu-sub-item")
-        .class(sidebar_style().menu_sub_item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sidebar_menu_sub_button() -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+    sidebar_menu_sub_button_with_class(None)
+}
+
+fn sidebar_menu_sub_button_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
+    let base = sidebar_style().menu_sub_button().classes();
     html::a()
         .attr("data-slot", "sidebar-menu-sub-button")
         .attr("data-sidebar", "menu-sub-button")
-        .class(sidebar_style().menu_sub_button().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 #[derive(Clone, Copy)]
@@ -578,4 +768,215 @@ pub fn sidebar_rail(state: SidebarState) -> impl IntoView {
         .attr("data-slot", "sidebar-rail")
         .class(sidebar_style().rail().classes())
         .on(leptos::ev::click, move |_| state.toggle())
+}
+
+#[leptos::component]
+pub fn SidebarProvider(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_provider_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarInset(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_inset_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarInput(#[prop(optional, into)] class: Option<Signal<String>>) -> impl IntoView {
+    sidebar_input_with_class(class)
+}
+
+#[leptos::component]
+pub fn SidebarHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarSeparator(#[prop(optional, into)] class: Option<Signal<String>>) -> impl IntoView {
+    sidebar_separator_with_class(class)
+}
+
+#[leptos::component]
+pub fn SidebarContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarGroupLabel(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_group_label_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarGroupAction(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_group_action_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarGroupContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_group_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenu(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuButton(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] tooltip_content: Option<AnyView>,
+    #[prop(optional, into)] active: Option<Signal<bool>>,
+    #[prop(optional)] variant: Option<SidebarMenuButtonVariant>,
+    #[prop(optional)] size: Option<SidebarMenuButtonSize>,
+) -> impl IntoView {
+    let mut builder = sidebar_menu_button();
+    if let Some(tooltip_content) = tooltip_content {
+        builder = builder.tooltip_content(tooltip_content);
+    }
+    if let Some(active) = active {
+        builder = builder.active(active);
+    }
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuAction(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_action_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuBadge(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_badge_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuHoverAction(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    sidebar_menu_hover_action().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuSkeletonContent(show_icon: bool, #[prop(into)] width: String) -> impl IntoView {
+    sidebar_menu_skeleton_content(show_icon, width)
+}
+
+#[leptos::component]
+pub fn SidebarMenuSkeleton(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_skeleton_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuSub(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_sub_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuSubItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_sub_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarMenuSubButton(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sidebar_menu_sub_button_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarTrigger(state: SidebarState) -> impl IntoView {
+    sidebar_trigger(state)
+}
+
+#[leptos::component]
+pub fn Sidebar(
+    #[prop(optional)] children: Option<Children>,
+    state: SidebarState,
+    #[prop(optional)] side: Option<SidebarSide>,
+    #[prop(optional)] variant: Option<SidebarAppearance>,
+    #[prop(optional)] collapsible: Option<SidebarCollapsible>,
+) -> impl IntoView {
+    let mut builder = sidebar(state);
+    if let Some(side) = side {
+        builder = builder.side(side);
+    }
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(collapsible) = collapsible {
+        builder = builder.collapsible(collapsible);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SidebarRail(state: SidebarState) -> impl IntoView {
+    sidebar_rail(state)
 }

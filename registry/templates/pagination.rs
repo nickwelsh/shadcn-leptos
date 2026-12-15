@@ -127,15 +127,35 @@ impl PaginationBuilder {
 }
 
 pub fn pagination_content() -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    pagination_content_with_class(None)
+}
+
+fn pagination_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Ul, impl leptos::attr::Attribute, ()> {
+    let base = pagination_style().content().classes();
     html::ul()
         .attr("data-slot", "pagination-content")
-        .class(pagination_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn pagination_item() -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    pagination_item_with_class(None)
+}
+
+fn pagination_item_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Li, impl leptos::attr::Attribute, ()> {
+    let base = pagination_style().item().classes();
     html::li()
         .attr("data-slot", "pagination-item")
-        .class(pagination_style().item().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn pagination_link() -> html::HtmlElement<html::A, impl leptos::attr::Attribute, ()> {
@@ -237,4 +257,70 @@ pub fn pagination_ellipsis() -> impl IntoView {
             icon(BREADCRUMB_MORE, String::new()),
             html::span().class("sr-only").child("More pages"),
         ))
+}
+
+#[leptos::component]
+pub fn Pagination(
+    #[prop(into)] page: Signal<usize>,
+    #[prop(into)] count: Signal<usize>,
+    #[prop(optional)] on_change: Option<Callback<usize>>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = pagination(page, count);
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.render()
+}
+
+#[leptos::component]
+pub fn PaginationContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    pagination_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn PaginationItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    pagination_item_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn PaginationLink(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    pagination_link().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn PaginationPage(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] active: Signal<bool>,
+    size: ButtonSize,
+) -> impl IntoView {
+    pagination_page(active, size).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn PaginationPrevious(#[prop(into)] label: String) -> impl IntoView {
+    pagination_previous(label)
+}
+
+#[leptos::component]
+pub fn PaginationNext(#[prop(into)] label: String) -> impl IntoView {
+    pagination_next(label)
+}
+
+#[leptos::component]
+pub fn PaginationEllipsis() -> impl IntoView {
+    pagination_ellipsis()
 }

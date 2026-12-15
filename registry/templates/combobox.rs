@@ -894,3 +894,77 @@ impl ComboQuery {
         }
     }
 }
+
+#[leptos::component]
+pub fn Combobox(
+    #[prop(into)] id: String,
+    #[prop(into)] label: String,
+    #[prop(optional)] placement: Option<PopupPlacement>,
+    #[prop(optional, into)] anchor: Option<String>,
+    #[prop(optional, into)] open: Option<Signal<bool>>,
+    #[prop(optional)] on_open_change: Option<Callback<bool>>,
+    #[prop(optional, into)] query: Option<Signal<String>>,
+    #[prop(optional)] on_query_change: Option<Callback<String>>,
+    #[prop(optional)] filter: Option<Callback<(ComboBoxOption, String), bool>>,
+    #[prop(optional)] chip_content: Option<Callback<ComboBoxOption, AnyView>>,
+    #[prop(optional)] chip_view: Option<Callback<(ComboBoxOption, Callback<()>), AnyView>>,
+    #[prop(optional)] empty_content: Option<Callback<(), AnyView>>,
+    #[prop(optional)] clearable: Option<bool>,
+    #[prop(optional)] multiple: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] default_value: Option<Vec<String>>,
+    #[prop(optional, into)] value: Option<Signal<Vec<String>>>,
+    #[prop(optional)] on_change: Option<Callback<Vec<String>>>,
+    options: Vec<ComboBoxItem>,
+) -> impl IntoView {
+    let mut builder = combobox(id, label);
+    if let Some(placement) = placement {
+        builder = builder.placement(placement);
+    }
+    if let Some(anchor) = anchor {
+        builder = builder.anchor(anchor);
+    }
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(on_open_change) = on_open_change {
+        builder = builder.on_open_change(move |a| on_open_change.run(a));
+    }
+    if let Some(query) = query {
+        builder = builder.query(query);
+    }
+    if let Some(on_query_change) = on_query_change {
+        builder = builder.on_query_change(move |a| on_query_change.run(a));
+    }
+    if let Some(filter) = filter {
+        builder = builder.filter(move |a, b| filter.run((a, b)));
+    }
+    if let Some(chip_content) = chip_content {
+        builder = builder.chip_content(move |a| chip_content.run(a));
+    }
+    if let Some(chip_view) = chip_view {
+        builder = builder.chip_view(move |a, b| chip_view.run((a, b)));
+    }
+    if let Some(empty_content) = empty_content {
+        builder = builder.empty_content(move || empty_content.run(()));
+    }
+    if let Some(clearable) = clearable {
+        builder = builder.clearable(clearable);
+    }
+    if let Some(multiple) = multiple {
+        builder = builder.multiple(multiple);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    builder.options(options)
+}

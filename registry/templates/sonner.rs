@@ -165,3 +165,27 @@ fn close_icon() -> impl IntoView {
                 .attr("y2", "18"),
         ))
 }
+
+#[leptos::component]
+pub fn Toaster(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] manager: Option<Notifications>,
+    #[prop(optional)] position: Option<ToastPosition>,
+    #[prop(optional)] close_button: Option<bool>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = toaster();
+    if let Some(manager) = manager {
+        builder = builder.manager(manager);
+    }
+    if let Some(position) = position {
+        builder = builder.position(position);
+    }
+    if let Some(close_button) = close_button {
+        builder = builder.close_button(close_button);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

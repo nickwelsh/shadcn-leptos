@@ -18,3 +18,8 @@ pub fn spinner() -> impl IntoView {
         1,
     ))
 }
+
+#[leptos::component]
+pub fn Spinner() -> impl IntoView {
+    spinner()
+}

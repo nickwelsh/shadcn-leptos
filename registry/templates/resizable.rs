@@ -437,3 +437,32 @@ impl ResizableBuilder {
             ))
     }
 }
+
+#[leptos::component]
+pub fn Resizable(
+    #[prop(into)] label: String,
+    #[prop(optional)] on_layout_change: Option<Callback<Vec<f64>>>,
+    #[prop(optional)] on_resize: Option<Callback<(usize, f64)>>,
+    #[prop(optional)] vertical: Option<bool>,
+    #[prop(optional)] with_handle: Option<bool>,
+    #[prop(optional)] initial_percent: Option<f64>,
+    panels: Vec<ResizablePanel>,
+) -> impl IntoView {
+    let mut builder = resizable(label);
+    if let Some(on_layout_change) = on_layout_change {
+        builder = builder.on_layout_change(move |a| on_layout_change.run(a));
+    }
+    if let Some(on_resize) = on_resize {
+        builder = builder.on_resize(move |a| on_resize.run(a));
+    }
+    if let Some(vertical) = vertical {
+        builder = builder.vertical(vertical);
+    }
+    if let Some(with_handle) = with_handle {
+        builder = builder.with_handle(with_handle);
+    }
+    if let Some(initial_percent) = initial_percent {
+        builder = builder.initial_percent(initial_percent);
+    }
+    builder.panel_list(panels)
+}

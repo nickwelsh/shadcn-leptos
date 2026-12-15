@@ -25,27 +25,67 @@ tv! {
 }
 
 pub fn sheet_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sheet_header_with_class(None)
+}
+
+fn sheet_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sheet_style().header().classes();
     html::div()
         .attr("data-slot", "sheet-header")
-        .class(sheet_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sheet_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    sheet_footer_with_class(None)
+}
+
+fn sheet_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = sheet_style().footer().classes();
     html::div()
         .attr("data-slot", "sheet-footer")
-        .class(sheet_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sheet_title() -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    sheet_title_with_class(None)
+}
+
+fn sheet_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::H2, impl leptos::attr::Attribute, ()> {
+    let base = sheet_style().title().classes();
     html::h2()
         .attr("data-slot", "sheet-title")
-        .class(sheet_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn sheet_description() -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    sheet_description_with_class(None)
+}
+
+fn sheet_description_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::P, impl leptos::attr::Attribute, ()> {
+    let base = sheet_style().description().classes();
     html::p()
         .attr("data-slot", "sheet-description")
-        .class(sheet_style().description().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub use super::dialog::{dialog_close as sheet_close, dialog_trigger as sheet_trigger};
@@ -104,4 +144,58 @@ impl SheetBuilder {
                 .class("[display:inherit] h-full max-h-[inherit] [flex-direction:inherit] [gap:inherit] outline-none")
                 .child((child, close))))
     }
+}
+
+#[leptos::component]
+pub fn SheetHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sheet_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SheetFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sheet_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SheetTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sheet_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn SheetDescription(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    sheet_description_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Sheet(
+    #[prop(optional)] children: Option<Children>,
+    open: RwSignal<bool>,
+    #[prop(into)] label: String,
+    #[prop(optional)] side: Option<SheetSide>,
+    #[prop(optional)] dismissable: Option<bool>,
+    #[prop(optional)] show_close_button: Option<bool>,
+) -> impl IntoView {
+    let mut builder = sheet(open, label);
+    if let Some(side) = side {
+        builder = builder.side(side);
+    }
+    if let Some(dismissable) = dismissable {
+        builder = builder.dismissable(dismissable);
+    }
+    if let Some(show_close_button) = show_close_button {
+        builder = builder.show_close_button(show_close_button);
+    }
+    builder.child(children.map(|children| children()))
 }

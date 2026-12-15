@@ -398,3 +398,88 @@ struct GroupContext {
     roving_focus: bool,
     focus: RwSignal<Option<String>>,
 }
+
+#[leptos::component]
+pub fn ToggleGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] focus_loop: Option<bool>,
+    #[prop(optional)] roving_focus: Option<bool>,
+    #[prop(optional)] variant: Option<ToggleGroupVariant>,
+    #[prop(optional)] size: Option<ToggleGroupSize>,
+    #[prop(optional, into)] spacing: Option<f64>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional)] orientation: Option<ToggleGroupOrientation>,
+    #[prop(optional, into)] mode: Option<Signal<ToggleGroupMode>>,
+    #[prop(optional, into)] default_value: Option<Vec<String>>,
+    #[prop(optional, into)] value: Option<Signal<Vec<String>>>,
+    #[prop(optional)] on_change: Option<Callback<Vec<String>>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = toggle_group();
+    if let Some(focus_loop) = focus_loop {
+        builder = builder.focus_loop(focus_loop);
+    }
+    if let Some(roving_focus) = roving_focus {
+        builder = builder.roving_focus(roving_focus);
+    }
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(spacing) = spacing {
+        builder = builder.spacing(spacing);
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(orientation) = orientation {
+        builder = builder.orientation(orientation);
+    }
+    if let Some(mode) = mode {
+        builder = builder.mode(mode);
+    }
+    if let Some(default_value) = default_value {
+        builder = builder.default_value(default_value);
+    }
+    if let Some(value) = value {
+        builder = builder.value(value);
+    }
+    if let Some(on_change) = on_change {
+        builder = builder.on_change(move |a| on_change.run(a));
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn ToggleGroupItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] value: String,
+    #[prop(optional)] variant: Option<ToggleGroupVariant>,
+    #[prop(optional)] size: Option<ToggleGroupSize>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = toggle_group_item(value);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}

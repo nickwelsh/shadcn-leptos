@@ -60,17 +60,26 @@ impl CodeBlockBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+        let base = code_block_style()
+            .variant(self.variant)
+            .size(self.size)
+            .base()
+            .classes();
         html::div()
             .attr("data-slot", "code-block")
             .attr("data-variant", self.variant.as_str())
             .attr("data-size", self.size.as_str())
-            .class(
-                code_block_style()
-                    .variant(self.variant)
-                    .size(self.size)
-                    .base()
-                    .classes(),
-            )
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(child)
@@ -78,29 +87,69 @@ impl CodeBlockBuilder {
 }
 
 pub fn code_block_header() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    code_block_header_with_class(None)
+}
+
+fn code_block_header_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = code_block_style().header().classes();
     html::div()
         .attr("data-slot", "code-block-header")
-        .class(code_block_style().header().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn code_block_title() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    code_block_title_with_class(None)
+}
+
+fn code_block_title_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = code_block_style().title().classes();
     html::div()
         .attr("data-slot", "code-block-title")
-        .class(code_block_style().title().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn code_block_actions() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    code_block_actions_with_class(None)
+}
+
+fn code_block_actions_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = code_block_style().actions().classes();
     html::div()
         .attr("data-slot", "code-block-actions")
-        .class(code_block_style().actions().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn code_block_content() -> html::HtmlElement<html::Pre, impl leptos::attr::Attribute, ()> {
+    code_block_content_with_class(None)
+}
+
+fn code_block_content_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Pre, impl leptos::attr::Attribute, ()> {
+    let base = code_block_style().content().classes();
     html::pre()
         .attr("data-slot", "code-block-content")
         .attr("dir", "ltr")
         .attr("tabindex", "0")
-        .class(code_block_style().content().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 /// Configurable content; the original `code_block_content()` remains available
@@ -182,15 +231,24 @@ impl CodeBlockLineBuilder {
     }
 
     pub fn element(self) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+        self.element_with_class(None)
+    }
+
+    fn element_with_class(
+        self,
+        class: Option<Signal<String>>,
+    ) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+        let base = code_block_style()
+            .line_variant(self.variant)
+            .line()
+            .classes();
         html::span()
             .attr("data-slot", "code-block-line")
             .attr("data-variant", self.variant.as_str())
-            .class(
-                code_block_style()
-                    .line_variant(self.variant)
-                    .line()
-                    .classes(),
-            )
+            .class(move || match class {
+                Some(class) => tailwind_variants::cn!(&base, class.get()),
+                None => base.clone(),
+            })
     }
     pub fn child(self, child: impl IntoView + 'static) -> impl IntoView {
         self.element().child(
@@ -203,9 +261,19 @@ impl CodeBlockLineBuilder {
 }
 
 pub fn code_block_footer() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    code_block_footer_with_class(None)
+}
+
+fn code_block_footer_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = code_block_style().footer().classes();
     html::div()
         .attr("data-slot", "code-block-footer")
-        .class(code_block_style().footer().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn code_block_copy_button(text: impl Into<String>) -> impl IntoView {
@@ -258,4 +326,103 @@ pub fn code_block_copy_button(text: impl Into<String>) -> impl IntoView {
             .class(code_block_style().copy_status().classes())
             .child(move || if copied.get() { "Copied" } else { "" }),
     )
+}
+
+#[leptos::component]
+pub fn CodeBlock(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<CodeBlockVariant>,
+    #[prop(optional)] size: Option<CodeBlockSize>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = code_block();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(size) = size {
+        builder = builder.size(size);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockHeader(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    code_block_header_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockTitle(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    code_block_title_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockActions(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    code_block_actions_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    code_block_content_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockContentOptions(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] wrap: Option<bool>,
+    #[prop(optional)] line_numbers: Option<bool>,
+    #[prop(optional)] start_line: Option<i32>,
+) -> impl IntoView {
+    let mut builder = code_block_content_options();
+    if let Some(wrap) = wrap {
+        builder = builder.wrap(wrap);
+    }
+    if let Some(line_numbers) = line_numbers {
+        builder = builder.line_numbers(line_numbers);
+    }
+    if let Some(start_line) = start_line {
+        builder = builder.start_line(start_line);
+    }
+    builder.child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockLine(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] variant: Option<CodeBlockLineVariant>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = code_block_line();
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    builder
+        .element_with_class(class)
+        .child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockFooter(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    code_block_footer_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CodeBlockCopyButton(#[prop(into)] text: String) -> impl IntoView {
+    code_block_copy_button(text)
 }

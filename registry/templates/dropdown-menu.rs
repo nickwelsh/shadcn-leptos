@@ -233,29 +233,69 @@ impl DropdownMenuItemBuilder {
 }
 
 pub fn dropdown_menu_group() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    dropdown_menu_group_with_class(None)
+}
+
+fn dropdown_menu_group_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = dropdown_menu_style().group().classes();
     html::div()
         .role("group")
         .attr("data-slot", "dropdown-menu-group")
-        .class(dropdown_menu_style().group().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dropdown_menu_label() -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    dropdown_menu_label_with_class(None)
+}
+
+fn dropdown_menu_label_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Div, impl leptos::attr::Attribute, ()> {
+    let base = dropdown_menu_style().label().classes();
     html::div()
         .attr("data-slot", "dropdown-menu-label")
-        .class(dropdown_menu_style().label().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dropdown_menu_separator() -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
+    dropdown_menu_separator_with_class(None)
+}
+
+fn dropdown_menu_separator_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Hr, impl leptos::attr::Attribute, ()> {
+    let base = dropdown_menu_style().separator().classes();
     html::hr()
         .style("border:0")
         .attr("data-slot", "dropdown-menu-separator")
-        .class(dropdown_menu_style().separator().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub fn dropdown_menu_shortcut() -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    dropdown_menu_shortcut_with_class(None)
+}
+
+fn dropdown_menu_shortcut_with_class(
+    class: Option<Signal<String>>,
+) -> html::HtmlElement<html::Span, impl leptos::attr::Attribute, ()> {
+    let base = dropdown_menu_style().shortcut().classes();
     html::span()
         .attr("data-slot", "dropdown-menu-shortcut")
-        .class(dropdown_menu_style().shortcut().classes())
+        .class(move || match class {
+            Some(class) => tailwind_variants::cn!(&base, class.get()),
+            None => base.clone(),
+        })
 }
 
 pub struct DropdownMenuBuilder {
@@ -575,4 +615,186 @@ impl DropdownMenuSubBuilder {
             },
         )
     }
+}
+
+#[leptos::component]
+pub fn DropdownMenuContent(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional)] on_action: Option<Callback<String>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = dropdown_menu_content();
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(label) = label {
+        builder = builder.label(label);
+    }
+    if let Some(on_action) = on_action {
+        builder = builder.on_action(move |a| on_action.run(a));
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] value: String,
+    #[prop(optional)] variant: Option<DropdownMenuItemVariant>,
+    #[prop(optional)] inset: Option<bool>,
+    #[prop(optional)] on_action: Option<Callback<()>>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = dropdown_menu_item(value);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(inset) = inset {
+        builder = builder.inset(inset);
+    }
+    if let Some(on_action) = on_action {
+        builder = builder.on_action(move || on_action.run(()));
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuGroup(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dropdown_menu_group_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuLabel(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dropdown_menu_label_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuSeparator(
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dropdown_menu_separator_with_class(class)
+}
+
+#[leptos::component]
+pub fn DropdownMenuShortcut(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    dropdown_menu_shortcut_with_class(class).child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenu(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+    #[prop(optional)] open: Option<RwSignal<bool>>,
+    #[prop(optional)] on_open_change: Option<Callback<bool>>,
+    #[prop(optional)] trigger: Option<AnyView>,
+    #[prop(optional)] placement: Option<super::preview_portal::PopupPlacement>,
+    #[prop(optional, into)] portal_target: Option<String>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = dropdown_menu(label);
+    if let Some(open) = open {
+        builder = builder.open(open);
+    }
+    if let Some(on_open_change) = on_open_change {
+        builder = builder.on_open_change(move |a| on_open_change.run(a));
+    }
+    if let Some(trigger) = trigger {
+        builder = builder.trigger(trigger);
+    }
+    if let Some(placement) = placement {
+        builder = builder.placement(placement);
+    }
+    if let Some(portal_target) = portal_target {
+        builder = builder.portal_target(portal_target);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuCheckboxItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    checked: RwSignal<bool>,
+    #[prop(optional)] variant: Option<DropdownMenuItemVariant>,
+    #[prop(optional)] inset: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = dropdown_menu_checkbox_item(key, checked);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(inset) = inset {
+        builder = builder.inset(inset);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuRadioItem(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    selected: RwSignal<String>,
+    #[prop(optional)] variant: Option<DropdownMenuItemVariant>,
+    #[prop(optional)] inset: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+    #[prop(optional, into)] class: Option<Signal<String>>,
+) -> impl IntoView {
+    let mut builder = dropdown_menu_radio_item(key, selected);
+    if let Some(variant) = variant {
+        builder = builder.variant(variant);
+    }
+    if let Some(inset) = inset {
+        builder = builder.inset(inset);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    if let Some(class) = class {
+        builder = builder.class(class);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn DropdownMenuSub(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] key: String,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    dropdown_menu_sub(key, label).child(children.map(|children| children()))
 }

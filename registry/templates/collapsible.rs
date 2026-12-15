@@ -287,3 +287,50 @@ impl DisclosureContent {
         })
     }
 }
+
+#[leptos::component]
+pub fn CollapsibleWithLabel(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] label: String,
+) -> impl IntoView {
+    collapsible(label, children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn Collapsible(
+    #[prop(optional)] children: Option<Children>,
+    #[prop(into)] id: String,
+    #[prop(optional, into)] expanded: Option<Signal<bool>>,
+    #[prop(optional)] on_expanded_change: Option<Callback<bool>>,
+    #[prop(optional)] keep_mounted: Option<bool>,
+    #[prop(optional)] default_expanded: Option<bool>,
+    #[prop(optional, into)] disabled: Option<Signal<bool>>,
+) -> impl IntoView {
+    let mut builder = disclosure(id);
+    if let Some(expanded) = expanded {
+        builder = builder.expanded(expanded);
+    }
+    if let Some(on_expanded_change) = on_expanded_change {
+        builder = builder.on_expanded_change(move |a| on_expanded_change.run(a));
+    }
+    if let Some(keep_mounted) = keep_mounted {
+        builder = builder.keep_mounted(keep_mounted);
+    }
+    if let Some(default_expanded) = default_expanded {
+        builder = builder.default_expanded(default_expanded);
+    }
+    if let Some(disabled) = disabled {
+        builder = builder.disabled(disabled);
+    }
+    builder.children(move || children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CollapsibleTrigger(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+    disclosure_trigger().child(children.map(|children| children()))
+}
+
+#[leptos::component]
+pub fn CollapsibleContent(#[prop(optional)] children: Option<ChildrenFn>) -> impl IntoView {
+    disclosure_content().children(move || children.as_ref().map(|children| children()))
+}
