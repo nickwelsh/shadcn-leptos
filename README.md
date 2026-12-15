@@ -7,7 +7,7 @@ Install editable UI components in a Leptos 0.8 app. The registry includes 67 com
 Install the CLI with Rust 1.89 or newer:
 
 ```sh
-cargo install --locked shadcn-leptos-cli --version 0.2.0
+cargo install --locked shadcn-leptos-cli --version 0.3.0
 ```
 
 To build from a checkout instead, run `cargo install --locked --path .`.
