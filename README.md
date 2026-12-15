@@ -1,13 +1,13 @@
 # shadcn-leptos
 
-Install editable shadcn/ui components in a Leptos 0.8 app. The registry includes 67 component families and compositions across the eight shadcn/Create styles. Components use lowercase Leptos builders, native HTML or Leptos Aria primitives, and one slotted `tailwind_variants::tv!` recipe per family.
+Install editable UI components in a Leptos 0.8 app. The registry includes 67 component families and compositions across eight shadcn/Create styles and the Intent UI preset. Components use lowercase Leptos builders, native HTML or Leptos Aria primitives, and one slotted `tailwind_variants::tv!` recipe per family.
 
 ## Install and initialize
 
 Install the CLI with Rust 1.89 or newer:
 
 ```sh
-cargo install --locked shadcn-leptos-cli --version 0.1.0
+cargo install --locked shadcn-leptos-cli --version 0.2.0
 ```
 
 To build from a checkout instead, run `cargo install --locked --path .`.
@@ -25,7 +25,14 @@ Use `--css assets/app.css` to select a stylesheet and `--package my-app` to sele
 
 The registry includes Nova, Vega, Maia, Lyra, Mira, Luma, Sera, and Rhea. Preset codes select the visual design. The generated Rust implementation always uses the Aria component family. Component source lives under `components/ui` next to your crate entry point.
 
-For [Intent UI](https://intentui.com), use `shadcn-leptos init --preset intent-ui` instead of a Create code. This installs Intent UI's default light and dark theme and one set of component styles. It uses the same Rust component APIs, with Intent UI artwork where adapted and Lucide elsewhere. Parts without an Intent UI adaptation keep their Nova recipes and use the Intent UI palette. Customize the theme in `shadcn-leptos/intent-ui.css` beside your Tailwind entry.
+For [Intent UI](https://intentui.com), run these commands in your Leptos 0.8 app with Tailwind CSS v4:
+
+```sh
+shadcn-leptos init --preset intent-ui
+shadcn-leptos add button select
+```
+
+The preset installs Intent UI's light and dark theme and adapts 12 component families, using the same Rust component APIs. The other 55 families use Nova recipes with the Intent UI palette. Customize the theme in `shadcn-leptos/intent-ui.css` beside your Tailwind entry.
 
 ## Add components
 
